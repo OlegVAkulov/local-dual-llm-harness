@@ -52,6 +52,8 @@ Use reproducible evidence. Visual work can use browser reports and frames at dif
 
 In the Canvas experiment, a draft could animate correctly and still lose the roadside details after several seconds. When behavior changes over time, choose checkpoints from the brief and have the verifier capture them. Require both reviewers to cite the observed evidence for each frame. Keep these observations tied to the checked hash and use them to request a local edit.
 
+When feasible, put a measurable condition from the approved plan in the verifier. A failed measurement blocks delivery even if both reviewers approve. The [roadside persistence replay](../experiments/01-canvas-car/results.md#roadside-persistence-replay) demonstrates this distinction.
+
 Check the assembled candidate in a staging location before writing or replacing the user-facing artifact. For code, run the available parser or compiler and check the requested entry point. For visual tasks, verify that a frame renders and changes when the task requires animation. If a check fails, give the affected author the exact diagnostic and the current revision. A failed staging check must leave any previously accepted revision available.
 
 ## Quality gate rules

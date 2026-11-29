@@ -1,0 +1,29 @@
+{
+  "model": "bonsai-27b",
+  "phase": "verification",
+  "status": "pass",
+  "text": "PASS\n1: Red car, wheels, road, sunset, hills, sun visible.\n2: Scene shifted left; car, wheels, road, hills coherent.\n3: Continued shift; car, wheels, road, hills remain intact.\n4: Mobile view; car, wheels, road, tree, sun visible.\n5: Mobile shift; car, wheels, road, hills coherent.\n6: Mobile continued shift; car, wheels, road, hills intact.\n7: Transition view; car, wheels, road, hills, sun visible.",
+  "usage": {
+    "completion_tokens": 116,
+    "prompt_tokens": 5524,
+    "total_tokens": 5640,
+    "prompt_tokens_details": {
+      "cached_tokens": 1
+    }
+  },
+  "timings": {
+    "cache_n": 1,
+    "prompt_n": 5523,
+    "prompt_ms": 11540.032,
+    "prompt_per_token_ms": 2.0894499366286436,
+    "prompt_per_second": 478.594860048915,
+    "predicted_n": 116,
+    "predicted_ms": 2737.447,
+    "predicted_per_token_ms": 23.80388695652174,
+    "predicted_per_second": 42.0099457633335
+  },
+  "finish": "stop",
+  "seconds": 14.688,
+  "started_at": 1795965038.1056328,
+  "ended_at": 1795965052.7869267
+}
