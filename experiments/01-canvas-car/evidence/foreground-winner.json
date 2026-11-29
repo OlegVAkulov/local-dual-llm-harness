@@ -1,0 +1,111 @@
+{
+  "status": "pass",
+  "checks": [
+    {
+      "stage": "desktop",
+      "viewport": [
+        1440,
+        900
+      ],
+      "elapsedMs": 15543,
+      "failures": [],
+      "screenshots": [
+        "desktop-1.png",
+        "desktop-2.png"
+      ],
+      "timeline": {
+        "0": "desktop-0s.png",
+        "4": "desktop-4s.png",
+        "10": "desktop-10s.png"
+      },
+      "capturedAtMs": {
+        "0": 0,
+        "4": 4007,
+        "10": 10009
+      },
+      "measurements": {
+        "0": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.02875816993464052,
+            "pass": true
+          }
+        ],
+        "4": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.030776995482877836,
+            "pass": true
+          }
+        ],
+        "10": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.025068766245236834,
+            "pass": true
+          }
+        ]
+      }
+    },
+    {
+      "stage": "mobile",
+      "viewport": [
+        390,
+        844
+      ],
+      "elapsedMs": 13123,
+      "failures": [],
+      "screenshots": [
+        "mobile-1.png",
+        "mobile-2.png"
+      ],
+      "timeline": {
+        "0": "mobile-0s.png",
+        "4": "mobile-4s.png",
+        "10": "mobile-10s.png"
+      },
+      "capturedAtMs": {
+        "0": 0,
+        "4": 4007,
+        "10": 10008
+      },
+      "measurements": {
+        "0": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.030765273820829376,
+            "pass": true
+          }
+        ],
+        "4": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.02118945868945869,
+            "pass": true
+          }
+        ],
+        "10": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.034563944286166506,
+            "pass": true
+          }
+        ]
+      }
+    },
+    {
+      "stage": "desktop-to-mobile",
+      "viewport": [
+        390,
+        844
+      ],
+      "elapsedMs": 722,
+      "failures": [],
+      "screenshots": [
+        "desktop-to-mobile-1.png",
+        "desktop-to-mobile-2.png"
+      ]
+    }
+  ],
+  "sha256": "b22ba80f64cb3b1f70081db3f3d7df4e2849b4c5684fd72ebe64e3f7e01d82a2"
+}

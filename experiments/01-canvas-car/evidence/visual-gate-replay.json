@@ -1,0 +1,41 @@
+{
+  "sha256": "606b43aca635c60baefa8992a14e1ba61168c1444429a3ab701d071a5d5bd516",
+  "edge": "pass",
+  "final_write_offered": true,
+  "frames": [
+    "desktop-1.png",
+    "desktop-4s.png",
+    "desktop-10s.png",
+    "mobile-1.png",
+    "mobile-4s.png",
+    "mobile-10s.png",
+    "desktop-to-mobile-1.png"
+  ],
+  "reviews": {
+    "inkling-fast": {
+      "fix": false,
+      "observations": [
+        "Red coupe side profile with glass, headlight, taillight, seams, shadow and wheels on a dark road; sunset sky, purple ridges, brown hills, pole, bush, grass and dashes visible.",
+        "Same coherent scene; road dashes and hills shifted left, bush/pole moved, wheels and car still aligned to road.",
+        "Later desktop frame; mountains and sun moved, foreground grass mostly cleared, car/wheels/road remain stable.",
+        "Mobile frame; car fully visible, sun/hills/road/grass present, vertical tree and grass tufts visible.",
+        "Mobile frame; car centered, road dashes and hills shifted, no interface or clutter.",
+        "Mobile frame; scene coherent, sun and ridges shifted, car and wheels remain on road.",
+        "Mobile resize frame; car still fully visible, road/grass/hills coherent after resize."
+      ]
+    },
+    "bonsai-27b": {
+      "fix": false,
+      "observations": [
+        "Red car, wheels, road, sunset, hills, sun visible.",
+        "Scene shifted left; car, wheels, road, hills coherent.",
+        "Continued shift; car, wheels, road, hills remain intact.",
+        "Mobile view; car, wheels, road, tree, sun visible.",
+        "Mobile shift; car, wheels, road, hills coherent.",
+        "Mobile continued shift; car, wheels, road, hills intact.",
+        "Transition view; car, wheels, road, hills, sun visible."
+      ]
+    }
+  },
+  "disposition": "Проверка и визуальное ревью пройдены. Записываю итоговый файл."
+}

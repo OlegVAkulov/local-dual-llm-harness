@@ -1,6 +1,6 @@
 # Experiment record
 
-29 November 2026. Two RTX 3060 12 GiB cards. Times are wall time from the first user turn unless specified. The Canvas input was the [original prompt](prompt.md). Reference images differed between some historical runs and are excluded from this package.
+29 November 2026. Two RTX 3060 12 GiB cards. Times are wall time from the first user turn unless specified. The Canvas input was the [original prompt](prompt.md). Reference images differed between historical runs. The [reference manifest](reference-sources.json) records the exact inputs, and the [evidence package](evidence/README.md) describes the included files.
 
 [Machine-readable timing table](timings.csv). Empty fields indicate measurements that were not recorded.
 
@@ -44,3 +44,9 @@ In the staged run the two models started implementation and acceptance planning 
 The clean repeat started without HTML in the workspace. Revision 2 repeated the brief and contained two documents, with a JavaScript syntax error. Revision 3 rendered the brief before the canvas and pushed the scene below the mobile viewport. Three full-document repairs consumed 14:45.7 in total. Revision 4 restored a technically working scene at 19:08.2, and both reviewers still found that the oversized wheels obscured the body. The workspace remained free of released HTML.
 
 For this sample, the output with shared geometry is **assisted diagnostic evidence**. It shows tool routing, coordination, and a failure caught by checks. It does not establish that the two-model system can independently produce that quality with a general gateway. The public gateway has no path-based dispatch or geometry injection. Its portable build is verified with contract fixtures, and the clean full local re-run is still pending.
+
+## Roadside persistence replay
+
+At 4 and 10 seconds the archived draft lost its foreground details on desktop and mobile. The standard browser check passed. Both visual reviewers approved the draft during a diagnostic replay, and the gateway offered publication. The replay intercepted that offer before any write. [Model replies and report](evidence/README.md)
+
+A subsequent real Edge run measured the proportion of horizontal adjacent pixels with at least 18 RGB levels of contrast in an explicitly supplied rectangle. A minimum ratio of 0.001 was required in the foreground region at 0, 4, and 10 seconds. The defective draft dropped to zero at 4 and 10 seconds on both viewports. The winner retained measurable detail at all six observations. The measure detects loss of structure in the expected region, while visual review still evaluates the objects and overall design.

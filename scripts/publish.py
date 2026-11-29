@@ -45,6 +45,10 @@ def check_public(path, content):
         if not content.startswith(b"\x89PNG\r\n\x1a\n") or len(content) > 5_000_000:
             raise SystemExit(f"Invalid or oversized PNG: {path}")
         return
+    if extension in {".jpg", ".jpeg"} and len(parts) == 4 and parts[0] == "experiments" and parts[2] == "references":
+        if not content.startswith(b"\xff\xd8\xff") or not content.endswith(b"\xff\xd9") or len(content) > 5_000_000:
+            raise SystemExit(f"Invalid or oversized reference JPEG: {path}")
+        return
     if (path not in ROOT_FILES and extension not in TEXT_TYPES) or len(content) > 2_000_000:
         raise SystemExit(f"Unsupported file or size: {path}")
     text = content.decode("utf-8-sig")

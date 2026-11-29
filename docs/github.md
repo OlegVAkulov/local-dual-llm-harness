@@ -10,7 +10,7 @@ Suggested Topics:
 local-llm multi-agent llm-ensemble collective-intelligence multi-gpu llama-cpp inference rtx-3060 agentic-ai benchmarks
 ```
 
-The release contains the portable gateway, setup and test method, original prompt, measured timings, generated HTML and viewport-only screenshots. The results record both successes and known failures. Reference photos, model weights, raw chat histories, credentials, private machine paths, and internal host addresses are excluded.
+The release contains the portable gateway, setup and test method, original prompt, measured timings, generated HTML, viewport captures, selected experiment traces, and reference photos with verified source terms. The results record both successes and known failures. Credentials, private machine paths, internal host addresses, unrelated conversations, and weights stay outside the release.
 
 ## Publish an update
 

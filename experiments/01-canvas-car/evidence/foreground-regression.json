@@ -1,0 +1,117 @@
+{
+  "status": "fail",
+  "checks": [
+    {
+      "stage": "desktop",
+      "viewport": [
+        1440,
+        900
+      ],
+      "elapsedMs": 15540,
+      "failures": [
+        "Нет видимых деталей: foreground detail, 4 с.",
+        "Нет видимых деталей: foreground detail, 10 с."
+      ],
+      "screenshots": [
+        "desktop-1.png",
+        "desktop-2.png"
+      ],
+      "timeline": {
+        "0": "desktop-0s.png",
+        "4": "desktop-4s.png",
+        "10": "desktop-10s.png"
+      },
+      "capturedAtMs": {
+        "0": 0,
+        "4": 4007,
+        "10": 10008
+      },
+      "measurements": {
+        "0": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.003704544881015469,
+            "pass": true
+          }
+        ],
+        "4": [
+          {
+            "label": "foreground detail",
+            "ratio": 0,
+            "pass": false
+          }
+        ],
+        "10": [
+          {
+            "label": "foreground detail",
+            "ratio": 0,
+            "pass": false
+          }
+        ]
+      }
+    },
+    {
+      "stage": "mobile",
+      "viewport": [
+        390,
+        844
+      ],
+      "elapsedMs": 13122,
+      "failures": [
+        "Нет видимых деталей: foreground detail, 4 с.",
+        "Нет видимых деталей: foreground detail, 10 с."
+      ],
+      "screenshots": [
+        "mobile-1.png",
+        "mobile-2.png"
+      ],
+      "timeline": {
+        "0": "mobile-0s.png",
+        "4": "mobile-4s.png",
+        "10": "mobile-10s.png"
+      },
+      "capturedAtMs": {
+        "0": 0,
+        "4": 4006,
+        "10": 10008
+      },
+      "measurements": {
+        "0": [
+          {
+            "label": "foreground detail",
+            "ratio": 0.021723646723646725,
+            "pass": true
+          }
+        ],
+        "4": [
+          {
+            "label": "foreground detail",
+            "ratio": 0,
+            "pass": false
+          }
+        ],
+        "10": [
+          {
+            "label": "foreground detail",
+            "ratio": 0,
+            "pass": false
+          }
+        ]
+      }
+    },
+    {
+      "stage": "desktop-to-mobile",
+      "viewport": [
+        390,
+        844
+      ],
+      "elapsedMs": 731,
+      "failures": [],
+      "screenshots": [
+        "desktop-to-mobile-1.png",
+        "desktop-to-mobile-2.png"
+      ]
+    }
+  ],
+  "sha256": "606b43aca635c60baefa8992a14e1ba61168c1444429a3ab701d071a5d5bd516"
+}

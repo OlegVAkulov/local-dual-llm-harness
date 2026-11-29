@@ -1,0 +1,29 @@
+{
+  "model": "inkling-fast",
+  "phase": "verification",
+  "status": "pass",
+  "text": "PASS\n1: Red coupe side profile with glass, headlight, taillight, seams, shadow and wheels on a dark road; sunset sky, purple ridges, brown hills, pole, bush, grass and dashes visible.\n2: Same coherent scene; road dashes and hills shifted left, bush/pole moved, wheels and car still aligned to road.\n3: Later desktop frame; mountains and sun moved, foreground grass mostly cleared, car/wheels/road remain stable.\n4: Mobile frame; car fully visible, sun/hills/road/grass present, vertical tree and grass tufts visible.\n5: Mobile frame; car centered, road dashes and hills shifted, no interface or clutter.\n6: Mobile frame; scene coherent, sun and ridges shifted, car and wheels remain on road.\n7: Mobile resize frame; car still fully visible, road/grass/hills coherent after resize.",
+  "usage": {
+    "completion_tokens": 212,
+    "prompt_tokens": 4719,
+    "total_tokens": 4931,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 4719,
+    "prompt_ms": 6973.368,
+    "prompt_per_token_ms": 1.4777215511760966,
+    "prompt_per_second": 676.7174771215285,
+    "predicted_n": 212,
+    "predicted_ms": 4871.872,
+    "predicted_per_token_ms": 23.08944075829384,
+    "predicted_per_second": 43.30984065262798
+  },
+  "finish": "stop",
+  "seconds": 12.125,
+  "started_at": 1795965038.101631,
+  "ended_at": 1795965050.2391496
+}
