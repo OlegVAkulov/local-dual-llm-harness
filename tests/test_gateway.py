@@ -96,6 +96,40 @@ class UniversalGatewayTests(unittest.TestCase):
                 server.shutdown()
                 worker.join()
 
+    def test_sse_headers_and_keepalive_arrive_while_review_is_blocked(self):
+        review_started = threading.Event()
+        release_review = threading.Event()
+
+        def slow_review(*_):
+            review_started.set()
+            if not release_review.wait(4):
+                raise TimeoutError("The client did not receive the early stream")
+            return "", False
+
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(gateway, "RUNS", pathlib.Path(directory)), \
+                patch.object(gateway, "review_event", side_effect=slow_review), \
+                patch.object(gateway, "open_api", return_value=io.BytesIO(b"data: [DONE]\n\n")), \
+                http.server.ThreadingHTTPServer(("127.0.0.1", 0), gateway.Handler) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                endpoint = f"http://127.0.0.1:{server.server_port}/v1/chat/completions"
+                body = {"model":gateway.MODEL,"stream":True,
+                        "messages":[{"role":"user","content":"Review a deliverable"}]}
+                request = urllib.request.Request(endpoint, data=json.dumps(body).encode())
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertTrue(review_started.wait(2))
+                    self.assertEqual(response.headers.get_content_type(), "text/event-stream")
+                    self.assertEqual(response.readline(), b": keepalive\n")
+                    self.assertFalse(release_review.is_set())
+                    release_review.set()
+                    self.assertIn(b"data: [DONE]", response.read())
+            finally:
+                release_review.set()
+                server.shutdown()
+                worker.join()
+
 
 if __name__ == "__main__":
     unittest.main()
