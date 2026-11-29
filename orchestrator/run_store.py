@@ -159,6 +159,10 @@ class RunStore:
                 )
         return inputs_sha
 
+    def inputs(self, run_id):
+        with self._transaction(write=False) as db:
+            return json.loads(self._run(db, run_id)["inputs_json"])
+
     @staticmethod
     def _run(db, run_id):
         row = db.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()

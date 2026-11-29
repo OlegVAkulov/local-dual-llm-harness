@@ -1,7 +1,7 @@
 import unittest
 
 from orchestrator.review_evidence import (
-    confirmed_claims, has_instrument_failure, quality_verdict, review_claims, valid_quality_criteria,
+    confirmed_claims, has_instrument_failure, normalize_quality_criteria, quality_verdict, review_claims,
 )
 
 
@@ -9,8 +9,8 @@ class ReviewEvidenceTests(unittest.TestCase):
     def test_quality_requires_coverage_of_each_approved_item_and_late_frames(self):
         criteria = [{"requirement":"The main object fits", "evidence":"point"},
                     {"requirement":"Small foreground details persist", "evidence":"series"}]
-        self.assertTrue(valid_quality_criteria(criteria))
-        self.assertFalse(valid_quality_criteria(criteria + [criteria[0]]))
+        self.assertEqual(normalize_quality_criteria(criteria), criteria)
+        self.assertIsNone(normalize_quality_criteria(criteria + [criteria[0]]))
         self.assertFalse(quality_verdict("PASS", criteria, 2, 1))
         self.assertFalse(quality_verdict("Q1 PASS F1: inside frame", criteria, 2, 1))
         self.assertFalse(quality_verdict("Q1 PASS F1: inside frame\nQ2 PASS F1: detail visible", criteria, 2, 1))
@@ -27,6 +27,14 @@ class ReviewEvidenceTests(unittest.TestCase):
         result = quality_verdict("Q1 UNPROVEN: need a matching input record", criteria, 0, 1)
         self.assertIsNone(result["fix"])
         self.assertEqual(result["checks"][0]["outcome"], "UNPROVEN")
+
+    def test_boolean_observation_scope_is_separate_from_descriptive_evidence(self):
+        row = {"requirement":"Movement stays smooth", "across_observations":True,
+               "verification_note":"Compare early and late frames"}
+        self.assertEqual(normalize_quality_criteria([row]), [{"requirement":"Movement stays smooth",
+                         "evidence":"series", "verification_note":"Compare early and late frames"}])
+        self.assertIsNone(normalize_quality_criteria([{"requirement":"Movement stays smooth",
+                           "evidence":"frames at 0/4/10s show changing motion"}]))
 
     def test_conflicting_unproven_reviews_do_not_authorize_a_repair(self):
         models = ("first", "second")

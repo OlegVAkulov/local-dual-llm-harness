@@ -19,21 +19,35 @@ QUALITY_ROLE = (
 _QUALITY_LINE = re.compile(r"Q(\d+) (PASS|FIX|UNPROVEN)(?: ([EF]\d+(?:,[EF]\d+)*))?:\s*(\S.*)")
 
 
-def valid_quality_criteria(criteria):
+def normalize_quality_criteria(criteria):
     if not isinstance(criteria, list) or not criteria:
-        return False
+        return None
     requirements = set()
+    normalized_criteria = []
     for criterion in criteria:
-        if not isinstance(criterion, dict) or criterion.get("evidence") not in ("point", "series"):
-            return False
+        if not isinstance(criterion, dict):
+            return None
         requirement = criterion.get("requirement")
         if not isinstance(requirement, str) or not requirement.strip() or len(requirement.splitlines()) != 1:
-            return False
+            return None
         normalized = requirement.strip().casefold()
         if normalized in requirements:
-            return False
+            return None
         requirements.add(normalized)
-    return True
+        across = criterion.get("across_observations")
+        legacy = criterion.get("evidence")
+        if type(across) is bool:
+            scope = "series" if across else "point"
+        elif "across_observations" not in criterion and legacy in ("point", "series"):
+            scope = legacy
+        else:
+            return None
+        item = {"requirement":requirement.strip(), "evidence":scope}
+        note = criterion.get("verification_note", legacy)
+        if isinstance(note, str) and note.strip() and note not in ("point", "series"):
+            item["verification_note"] = note.strip()
+        normalized_criteria.append(item)
+    return normalized_criteria
 
 
 def quality_verdict(text, criteria, frame_count, tool_count):
