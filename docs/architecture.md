@@ -54,6 +54,8 @@ In the Canvas experiment, a draft could animate correctly and still lose the roa
 
 When feasible, put a measurable condition from the approved plan in the verifier. A failed measurement blocks delivery even if both reviewers approve. The [roadside persistence replay](../experiments/01-canvas-car/results.md#roadside-persistence-replay) demonstrates this distinction.
 
+The local Harness pilot can return from quality review to public research when an unresolved criterion would benefit from external evidence. One model proposes search terms against the original brief and the observations. The other verifies whether the terms are appropriate. The research approval binds the exact terms to the approved plan and candidate hash. Linked search results can inform a confirmed local repair or be supplied in a fresh review of the same candidate. A changed candidate goes through staged checks and independent review again. Tests exercise the path with text and browser frames, including an external search provider, a declined proposal, and an empty result.
+
 Check the assembled candidate in a staging location before writing or replacing the user-facing artifact. For code, run the available parser or compiler and check the requested entry point. For visual tasks, verify that a frame renders and changes when the task requires animation. If a check fails, give the affected author the exact diagnostic and the current revision. A failed staging check must leave any previously accepted revision available.
 
 ## Quality gate rules
