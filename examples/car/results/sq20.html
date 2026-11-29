@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Машинка</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#1a2030;}
+  canvas{display:block;width:100vw;height:100vh;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  layout();
+}
+window.addEventListener('resize', resize);
+
+let S = {}; // сцена-параметры
+let distance = 0; // мировая дистанция, px
+let last = performance.now();
+
+function layout(){
+  // высота сцены: земля занимает нижнюю часть
+  const horizon = H*0.62;
+  const roadH = Math.max(H*0.16, 70);
+  S = {
+    horizon,
+    roadTop: horizon + H*0.16,
+    roadH,
+    groundBot: H,
+    speed: 260, // px/с у ближнего слоя
+    carX: W*0.5,
+    carScale: Math.min(W/700, H/560),
+  };
+  S.carScale = Math.max(0.45, Math.min(S.carScale, 1.15));
+  S.carY = S.roadTop + S.roadH*0.62;
+  S.wheelR = 26*S.carScale;
+  S.carW = 300*S.carScale;
+  S.carH = 96*S.carScale;
+}
+
+// --- шумовые холмы: бесшовные через синусоиды ---
+function ridge(x, seed){
+  return Math.sin(x*0.0016+seed)*0.55 + Math.sin(x*0.0042+seed*2.1)*0.3 + Math.sin(x*0.009+seed*3.7)*0.15;
+}
+
+function drawSky(){
+  const g = ctx.createLinearGradient(0,0,0,S.horizon*1.15);
+  g.addColorStop(0,'#2b3a6b'); g.addColorStop(0.35,'#6b4f8e');
+  g.addColorStop(0.62,'#e2725b'); g.addColorStop(0.85,'#f7b267'); g.addColorStop(1,'#ffd98e');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,S.horizon*1.15);
+  // солнце
+  const sx = W*0.72, sy = S.horizon*0.72, sr = Math.min(W,H)*0.075;
+  const glow = ctx.createRadialGradient(sx,sy,0,sx,sy,sr*4);
+  glow.addColorStop(0,'rgba(255,220,150,0.9)'); glow.addColorStop(0.25,'rgba(255,190,110,0.45)'); glow.addColorStop(1,'rgba(255,180,100,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sx,sy,sr*4,0,7); ctx.fill();
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(sx,sy,sr,0,7); ctx.fill();
+  // облака (медленно)
+  const sp = distance*0.06;
+  ctx.fillStyle = 'rgba(255,225,200,0.55)';
+  for(let i=0;i<4;i++){
+    const cx = ((i*W/3.2 - sp + W*2) % (W+300)) - 150;
+    const cy = H*(0.10+0.09*(i%3));
+    cloud(cx,cy,60+i*14);
+  }
+}
+function cloud(x,y,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r*1.5,y); ctx.ellipse(x,y,r*1.5,r*0.45,0,0,7);
+  ctx.moveTo(x-r*0.8+r*0.85,y+r*0.12); ctx.ellipse(x-r*0.8,y+r*0.12,r*0.85,r*0.32,0,0,7);
+  ctx.moveTo(x+r*0.85+r*0.95,y+r*0.12); ctx.ellipse(x+r*0.85,y+r*0.12,r*0.95,r*0.34,0,0,7);
+  ctx.fill();
+}
+function drawMountains(par, color, amp, base, seed){
+  const off = distance*par;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0,S.horizon+2);
+  for(let x=0;x<=W;x+=8){
+    const y = base - (ridge(x+off,seed)+1)*amp*0.5;
+    ctx.lineTo(x,y);
+  }
+  ctx.lineTo(W,S.horizon+2); ctx.closePath(); ctx.fill();
+}
+function drawHills(){
+  // ближний холм — тёмно-зелёный
+  const off = distance*0.28;
+  ctx.fillStyle = '#3e5a44';
+  ctx.beginPath();
+  ctx.moveTo(0,S.horizon+2);
+  for(let x=0;x<=W;x+=8){
+    const y = S.horizon - 8 - (ridge(x+off,7.3)+1)*15;
+    ctx.lineTo(x,y);
+  }
+  ctx.lineTo(W,S.horizon+2); ctx.closePath(); ctx.fill();
+  // тёплая полоса земли
+  const gg = ctx.createLinearGradient(0,S.horizon,0,S.roadTop);
+  gg.addColorStop(0,'#c98d5a'); gg.addColorStop(1,'#8a6b46');
+  ctx.fillStyle = gg; ctx.fillRect(0,S.horizon,W,S.roadTop-S.horizon);
+}
+function drawRoad(){
+  const r = S.roadTop, h = S.roadH;
+  ctx.fillStyle = '#3a3a40'; ctx.fillRect(0,r,W,h);
+  // обочины
+  ctx.fillStyle = '#2c2c31'; ctx.fillRect(0,r,W,4); ctx.fillRect(0,r+h-4,W,4);
+  // разметка линий
+  ctx.strokeStyle = 'rgba(255,220,120,0.9)'; ctx.lineWidth = Math.max(2,h*0.06);
+  ctx.setLineDash([46,42]); ctx.lineDashOffset = -distance;
+  ctx.beginPath(); ctx.moveTo(0,r+h*0.5); ctx.lineTo(W,r+h*0.5); ctx.stroke();
+  ctx.setLineDash([]);
+  // нижняя часть травы
+  ctx.fillStyle = '#4d6b3a'; ctx.fillRect(0,r+h,W,H-r-h);
+  ctx.fillStyle = '#3e5a2e'; ctx.fillRect(0,r+h,W,5);
+}
+function drawRoadside(){
+  // столбы — средняя дистанция
+  const spacing = 260;
+  const off = distance*0.55;
+  ctx.strokeStyle = '#4b4238'; ctx.lineWidth = 5;
+  for(let i=-1;i<Math.ceil(W/spacing)+1;i++){
+    const x = i*spacing - (off % spacing);
+    const y = S.roadTop + 2;
+    ctx.beginPath(); ctx.moveTo(x,y-46); ctx.lineTo(x,y+6); ctx.stroke();
+    ctx.fillStyle = '#f7e9b0'; ctx.fillRect(x-3,y-50,6,7);
+  }
+  // деревья — ближний слой
+  const sp2 = 340, off2 = distance*0.8;
+  for(let i=-1;i<Math.ceil(W/sp2)+1;i++){
+    const x = i*sp2 - (off2 % sp2);
+    const y = S.roadTop - 6;
+    drawTree(x, y, 0.8 + ((i*37)%10)/28);
+  }
+  // трава — ближний слой перед дорогой
+  const sp3 = 70, off3 = distance*1.0;
+  ctx.strokeStyle = '#2f4a24'; ctx.lineWidth = 2;
+  for(let i=-1;i<Math.ceil(W/sp3)+1;i++){
+    const x = i*sp3 - (off3 % sp3);
+    const y = S.roadTop + S.roadH + 18 + ((i*53)%24);
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-4,y-14); ctx.moveTo(x+3,y); ctx.lineTo(x+7,y-16); ctx.stroke();
+  }
+}
+function drawTree(x,y,s){
+  ctx.fillStyle = '#5a3d28'; ctx.fillRect(x-4*s,y-34*s,8*s,36*s);
+  ctx.fillStyle = '#2e4d2a';
+  ctx.beginPath(); ctx.arc(x,y-52*s,20*s,0,7); ctx.arc(x-14*s,y-38*s,13*s,0,7); ctx.arc(x+14*s,y-40*s,14*s,0,7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,190,110,0.35)';
+  ctx.beginPath(); ctx.arc(x-6*s,y-58*s,9*s,0,7); ctx.fill();
+}
+
+function drawCar(t){
+  const s = S.carScale, R = S.wheelR;
+  const cx = S.carX, cy = S.carY;
+  const bob = Math.sin(t*0.006)*1.6*s;
+  const bodyY = cy - R + bob;
+  // тень
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(cx, cy+4*s, S.carW*0.52, 10*s, 0,0,7); ctx.fill();
+  // колёса
+  const wheelOff = 96*s;
+  const w1x = cx-wheelOff, w2x = cx+wheelOff;
+  const angle = distance/R; // радиан
+  drawWheel(w1x, cy, R, angle); drawWheel(w2x, cy, R, angle);
+  // кузов
+  ctx.save();
+  ctx.translate(cx, bodyY);
+  ctx.scale(s,s);
+  const grad = ctx.createLinearGradient(0,-70,0,10);
+  grad.addColorStop(0,'#e8584a'); grad.addColorStop(0.5,'#c9402f'); grad.addColorStop(1,'#7e2418');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-150,-18);
+  ctx.quadraticCurveTo(-150,-38,-120,-42);
+  ctx.lineTo(-60,-46);
+  ctx.quadraticCurveTo(-38,-78,-5,-80);
+  ctx.lineTo(58,-78);
+  ctx.quadraticCurveTo(92,-74,104,-46);
+  ctx.lineTo(132,-40);
+  ctx.quadraticCurveTo(150,-36,150,-22);
+  ctx.lineTo(150,-6); ctx.lineTo(-150,-6);
+  ctx.closePath(); ctx.fill();
+  // остекление
+  ctx.fillStyle = 'rgba(190,225,245,0.9)';
+  ctx.beginPath();
+  ctx.moveTo(-46,-50); ctx.lineTo(-16,-72); ctx.lineTo(44,-72); ctx.lineTo(66,-50); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,40,60,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+  // швы кузова
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-150,-18); ctx.lineTo(150,-18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-70,-46); ctx.lineTo(-70,-6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(95,-40); ctx.lineTo(95,-6); ctx.stroke();
+  // фары
+  ctx.fillStyle = '#ffe9a3';
+  ctx.beginPath(); ctx.ellipse(146,-30,7,5,-0.25,0,7); ctx.fill();
+  ctx.fillStyle = '#7f1a10'; ctx.beginPath(); ctx.ellipse(-148,-28,5,6,0.25,0,7); ctx.fill();
+  // отражение неба на крыше
+  ctx.fillStyle = 'rgba(255,230,180,0.30)';
+  ctx.beginPath(); ctx.moveTo(-20,-78); ctx.lineTo(50,-76); ctx.lineTo(60,-66); ctx.lineTo(-30,-68); ctx.closePath(); ctx.fill();
+  // колёсные арки
+  ctx.strokeStyle = '#4a130c'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(-96,-14,30,Math.PI,0); ctx.stroke();
+  ctx.beginPath(); ctx.arc(96,-14,30,Math.PI,0); ctx.stroke();
+  ctx.restore();
+}
+function drawWheel(x,y,R,angle){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle = '#15161a'; ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.fill();
+  ctx.fillStyle = '#2c2e33'; ctx.beginPath(); ctx.arc(0,0,R*0.78,0,7); ctx.fill();
+  ctx.save(); ctx.rotate(angle);
+  ctx.strokeStyle = '#c9cdd4'; ctx.lineWidth = R*0.14;
+  for(let i=0;i<5;i++){
+    ctx.rotate(Math.PI*2/5);
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-R*0.62); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#d7dbe0'; ctx.beginPath(); ctx.arc(0,0,R*0.22,0,7); ctx.fill();
+  ctx.fillStyle = '#3a3d44'; ctx.beginPath(); ctx.arc(0,0,R*0.09,0,7); ctx.fill();
+  // блик на шине
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0,0,R*0.92,-2.4,-1.5); ctx.stroke();
+  ctx.restore();
+}
+
+function frame(now){
+  const dt = Math.min(0.05,(now-last)/1000); last = now;
+  distance += S.speed*dt;
+  ctx.clearRect(0,0,W,H);
+  drawSky();
+  drawMountains(0.05,'#5a5f7d',H*0.16,S.horizon-14,1.7);
+  drawMountains(0.14,'#4b4a63',H*0.12,S.horizon-8,4.1);
+  drawHills();
+  drawRoadside();
+  drawRoad();
+  drawCar(now);
+  requestAnimationFrame(frame);
+}
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

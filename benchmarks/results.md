@@ -6,6 +6,8 @@
 
 | Output | Viewport captures |
 | --- | --- |
+| SQ-20 v2 single-model control | [HTML](../examples/car/results/sq20.html), [desktop](../examples/car/results/sq20-desktop.png) |
+| Inkling UD-Q8_K_XL single-model control | [HTML](../examples/car/results/q8.html), [desktop](../examples/car/results/q8-desktop.png) |
 | Peer-review visual reference | [Desktop](../examples/car/results/peer-review-desktop.png), [mobile](../examples/car/results/peer-review-mobile.png) |
 | Complete parallel run with a duplicate vehicle | [Mobile](../examples/car/results/parallel-failed-mobile.png) |
 | Layered run with shared geometry | [Mobile](../examples/car/results/parallel-assisted-mobile.png) |
@@ -13,12 +15,15 @@
 | Run | First HTML | First browser check | End of turn | Outcome |
 | --- | ---: | ---: | ---: | --- |
 | SQ-20 v2 single-model reference in Strata | 3:09 | 3:17, pass | 13:15 | Fast comparison. Wheel placement and road-marking direction had visible defects. |
+| Inkling UD-Q8_K_XL single-model comparison | 9:53.9 | 10:02.0, pass | 26:11, stopped by user | Better body and wheel placement than SQ-20 in the local review. CPU vision for this run. |
 | Inkling Fast + Bonsai, shared chat and peer review | 23:36 | 25:11, pass | 54:52 | Best visual candidate in the local human review. Transport retries lengthened the run. Final save landed before an Inkling abort. |
 | Parallel modules, first attempt | Absent | Not run | 2:11.5 | Both models returned their code, but the gateway rejected a response with commentary and two fenced blocks. |
 | Parallel modules, complete run | 2:20.9 | 2:27.0, pass | 5:11.8 | Browser checks passed. Human review found wheels above the body and a duplicate vehicle after repair. |
 | Parallel modules with shared geometry and layer review | 2:29.7 | 2:36.1, fail | 5:05.9 | The adapter supplied geometry. Both reviewers approved the final frames, while a mobile grass count still reached zero in the browser run. The gateway withheld acceptance. |
 
 The complete parallel run had 62.832 s of overlap in implementation and 170.886 s across all model phases. The assisted layered run had 62.540 s in implementation and 163.121 s across all phases. Overlap means intersection of backend request times, including prefill and decoding. It is independent of the UI’s token display. During representative concurrent implementation samples both GPUs exceeded 85% utilization. Per-model decoding during implementation of the 5:11.8 run was 43.92 tok/s for Inkling and 40.69 tok/s for Bonsai.
+
+The single-model controls both used a 98,304-token window. SQ-20 v2 ran on both cards with Strata, k8v8 and GPU vision capped at 0.8 megapixels. Q8 used llama.cpp b12588 and a CPU projector. Both controls are based on Inkling 2 Mini. These experiments do not establish a comparison against a larger-parameter model.
 
 ## Failures and changes
 

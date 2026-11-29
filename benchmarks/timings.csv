@@ -1,5 +1,6 @@
 run,first_html_seconds,first_edge_seconds,turn_seconds,implementation_overlap_seconds,total_overlap_seconds,first_edge,visual_outcome
 sq20_strata,188.840,197.449,794.996,,,pass,visible_defects
+inkling_q8,593.874,602.011,1571,,,pass,stopped_by_user
 peer_review_pair,1416.040,1511.278,3292.231,,,pass,local_visual_leader
 parallel_rejected_module,,,131.485,72.358,78.395,not_run,not_run
 parallel_complete,140.886,146.984,311.779,62.832,170.886,pass,fail
