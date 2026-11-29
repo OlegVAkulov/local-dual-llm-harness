@@ -40,6 +40,8 @@ Combine compatible contributions, preserve the exact candidate and its authorshi
 
 Use reproducible evidence. Visual work can use browser reports and frames at different times and viewports. Financial reconciliation can use deterministic tests, independent totals by currency, and traceability to source rows. Agreement between models adds review evidence. Passing the quality gate requires the applicable checks for the exact delivered version.
 
+Check the assembled candidate in a staging location before writing or replacing the user-facing artifact. For code, run the available parser or compiler and check the requested entry point. For visual tasks, verify that a frame renders and changes when the task requires animation. If a check fails, give the affected author the exact diagnostic and the current revision. A failed staging check must leave any previously accepted revision available.
+
 ## Persistent state and stop conditions
 
 The target is a persistent state machine with a run ID, the active plan and its approval, assignments, dependencies, revisions and hashes, verification evidence, iteration history, remaining budget, and a reason for each transition. A retry can reuse durable work. Recovery should preserve confirmed tool results and avoid duplicate writes.
