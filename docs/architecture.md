@@ -38,15 +38,19 @@ Choose the collaboration mode and roles during planning. The selection becomes p
 | --- | --- | --- |
 | Parallel Execution | Implements one independently actionable unit | Implements a complementary unit |
 | Independent Solutions | Produces a complete candidate | Produces a separate candidate from the same input baseline |
-| Solver–Verifier | Implements the result | Independently prepares or runs checks, as inputs become available |
+| Solver–Verifier | Proposes and reviews a design, then implements the coherent result | Proposes a separate design, reviews the peer design, and inspects actual verification evidence |
 
 The orchestrator schedules dependencies and records useful output from each model. Either model can fill any role.
+
+Use a single author when the important quality criteria span the entire artifact, such as the proportions, motion, and layering of a visual scene. Have both models propose coherent designs independently and exchange critiques before implementation. Give the author the brief, the design evidence, and the original references. Review the resulting artifact against the same criteria at each revision.
 
 ## Implementation and acceptance loop
 
 Combine compatible contributions, preserve the exact candidate and its authorship, and examine the integrated result. Cross-review can also catch local defects before assembly. For each repair, record the defect, the changed contribution, the affected acceptance checks, and the results from rerunning them against the new version.
 
 Use reproducible evidence. Visual work can use browser reports and frames at different times and viewports. Financial reconciliation can use deterministic tests, independent totals by currency, and traceability to source rows. Agreement between models adds review evidence. Passing the quality gate requires the applicable checks for the exact delivered version.
+
+In the Canvas experiment, a draft could animate correctly and still lose the roadside details after several seconds. When behavior changes over time, choose checkpoints from the brief and have the verifier capture them. Require both reviewers to cite the observed evidence for each frame. Keep these observations tied to the checked hash and use them to request a local edit.
 
 Check the assembled candidate in a staging location before writing or replacing the user-facing artifact. For code, run the available parser or compiler and check the requested entry point. For visual tasks, verify that a frame renders and changes when the task requires animation. If a check fails, give the affected author the exact diagnostic and the current revision. A failed staging check must leave any previously accepted revision available.
 
@@ -92,6 +96,6 @@ Local patches name the SHA-256 of their base and replace small, exact, unique so
 
 ## Implementation status
 
-The portable gateway implements parallel work and reviews with a final writer. It includes the reusable [local patch validator](../orchestrator/artifact_patch.py). The lab route applies that validator in its single-file repair loop and uses compatible verifiers on staged candidates before writing the final path. It supports task-selected Solver–Verifier and Parallel Execution. Archive replays cover stale hashes, duplicated HTML, text outside the document, and verification after a small edit. Comparative acceptance of two Independent Solutions, automatic replanning, full checkpoint recovery, and adaptive scheduling within a run budget remain target features. See the [experiment methodology](methodology.md).
+The portable gateway implements parallel work and reviews with a final writer. It includes the reusable [local patch validator](../orchestrator/artifact_patch.py). The lab route applies that validator in its single-file repair loop and uses compatible verifiers on staged candidates before writing the final path. It supports task-selected Solver–Verifier and Parallel Execution. The single-author route runs independent design proposals and cross-review before implementation. Tests cover configurable frame checkpoints and reject approvals without observations for the checked frames. Archive replays cover stale hashes, duplicated HTML, text outside the document, and verification after a small edit. Comparative acceptance of two Independent Solutions, automatic replanning, full checkpoint recovery, and adaptive scheduling within a run budget remain target features. See the [experiment methodology](methodology.md).
 
 Related work includes [Magentic-One's task and progress ledgers](https://arxiv.org/abs/2411.04468), [parallel joins in AutoGen GraphFlow](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/graph-flow.html), and [artifact handoff in Anthropic's harness design](https://www.anthropic.com/research/harness-design-long-running-apps).
