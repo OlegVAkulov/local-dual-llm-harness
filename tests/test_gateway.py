@@ -9,11 +9,19 @@ import unittest
 import urllib.request
 from unittest.mock import patch
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "orchestrator"))
 import gateway
 
 
 class UniversalGatewayTests(unittest.TestCase):
+    def test_filter_only_removes_nested_agent_tools(self):
+        body = {"tools":[{"type":"function","function":{"name":name}}
+                         for name in ("subagent", "read", "browser_check")],
+                "tool_choice":{"type":"function","function":{"name":"subagent"}}}
+        gateway.filter_nested_agent_tools(body)
+        self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["read", "browser_check"])
+        self.assertNotIn("tool_choice", body)
+
     def test_file_prompt_is_read_before_planning(self):
         for path in ("C:/workspace/brief.txt", "/tmp/brief.md"):
             user = {"role": "user", "content": path}

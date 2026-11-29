@@ -1,0 +1,21 @@
+{
+  "context_tokens": 98304,
+  "slots_per_model": 1,
+  "common_flags": ["--host", "127.0.0.1", "--ctx-size", "98304", "--parallel", "1", "--n-gpu-layers", "99", "--flash-attn", "on", "--cache-type-k", "q4_0", "--cache-type-v", "q4_0", "--jinja", "--fit", "off", "--image-max-tokens", "1024", "--threads", "2", "--cache-ram", "0"],
+  "backends": [
+    {
+      "id": "inkling-fast", "gpu": 0, "url": "http://127.0.0.1:8080",
+      "model": "Inkling 2 Mini Uncensored Fast",
+      "engine_revision": "5adc10d0f7b57a4b6ad77e56b4b55a00c0495dd2",
+      "flags": ["--port", "8080", "--alias", "inkling-fast", "--ubatch-size", "512"],
+      "weights_from": "INKLING_WEIGHTS", "projector_from": "INKLING_PROJECTOR"
+    },
+    {
+      "id": "bonsai-27b", "gpu": 1, "url": "http://127.0.0.1:8081",
+      "model": "Ternary Bonsai 2.5 27B Uncensored PTQ1_0 MTP",
+      "engine_revision": "PrismML llama.cpp b12232 f702476",
+      "flags": ["--port", "8081", "--alias", "bonsai-27b", "--ubatch-size", "256"],
+      "weights_from": "BONSAI_WEIGHTS", "projector_from": "BONSAI_PROJECTOR"
+    }
+  ]
+}

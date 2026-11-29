@@ -32,6 +32,7 @@ GATEWAY_PORT = int(os.getenv("PAIR_PORT", "8000"))
 EXPECTED_CONTEXT = int(os.getenv("PAIR_CONTEXT", "98304"))
 RUNS = pathlib.Path(os.getenv("PAIR_RUNS", "runs"))
 TRACE_TEXT = os.getenv("PAIR_TRACE_TEXT") == "1"
+NESTED_AGENT_TOOLS = {"list_subagent_models", "subagent", "subagent_fork", "list_agents", "send_message", "wait_agent"}
 MAX_REQUEST = 20 * 1024 * 1024
 LOCAL_BRIEF = re.compile(r"[A-Za-z]:[\\/][^\r\n]+\.[\w-]{1,12}|/(?:[^\r\n]+/)?[^\r\n/]+\.[\w-]{1,12}", re.I)
 POOL = concurrent.futures.ThreadPoolExecutor(max_workers=4)
@@ -305,7 +306,8 @@ def review_event(event, task, evidence, context, folder):
 
 def writer_messages(messages, task, context, notes):
     instructions = (
-        "Work on the actual user request with the tools available to this client. Choose files and "
+        "The gateway has already coordinated both models. Work on the actual user request with the "
+        "available client tools. Choose files and "
         "acceptance criteria from the task. A new defect report starts a follow-up. For a concrete "
         "test failure, inspect the artifact, apply a targeted repair, and repeat the relevant check. "
         "If failure repeats without progress, change approach once and then describe the blocker. "
@@ -315,6 +317,17 @@ def writer_messages(messages, task, context, notes):
         instructions += " Read the supplied brief before implementing."
     return [{"role":"system", "content":instructions + "\nChat context:\n" + context
              + "\nIndependent work and reviews:\n" + notes}, *messages]
+
+
+def filter_nested_agent_tools(body):
+    if "tools" not in body:
+        return
+    body["tools"] = [tool for tool in body["tools"]
+                     if tool.get("function", {}).get("name", tool.get("name")) not in NESTED_AGENT_TOOLS]
+    choice = body.get("tool_choice")
+    if not body["tools"] or (isinstance(choice, dict)
+                             and choice.get("function", {}).get("name") in NESTED_AGENT_TOOLS):
+        body.pop("tool_choice", None)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -399,6 +412,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 (folder/"request.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
                 body["model"] = PRIMARY
                 body["messages"] = writer_messages(messages, task, context, notes)
+                filter_nested_agent_tools(body)
                 if heartbeat and heartbeat.disconnected.is_set():
                     return
                 with open_api(PRIMARY, self.path, body) as response:

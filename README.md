@@ -1,5 +1,7 @@
 # Local Dual LLM Harness
 
+[Русская версия](README.ru.md)
+
 > Can two affordable GPUs running independent local LLMs collaborate to produce better results than a single larger model?
 
 Могут ли две бюджетные видеокарты с независимыми локальными моделями совместно выдавать более качественный результат, чем одна большая модель?
@@ -17,7 +19,7 @@ Use Python 3.10+ and two already configured local inference servers. Each must e
 Default upstreams: `http://127.0.0.1:8080` with model ID `inkling-fast`, and `http://127.0.0.1:8081` with model ID `bonsai-27b`. Configure those APIs first. To check a different deployment, set the environment variables below before starting the gateway.
 
 ```bash
-python3 src/gateway.py
+python3 orchestrator/gateway.py
 curl -fsS http://127.0.0.1:8000/health
 curl -fsS http://127.0.0.1:8000/v1/models
 curl -fsS http://127.0.0.1:8000/v1/chat/completions \
@@ -36,19 +38,19 @@ curl -fsS http://127.0.0.1:8000/v1/chat/completions \
 
 Configure one OpenAI-compatible provider in your agent client. Use base URL `http://127.0.0.1:8000/v1`, model `local-dual`, and the context configured on both servers. For a client on a different machine, forward the loopback port over SSH. A filename submitted to an agent client is read by its local file tool, then the gateway receives the returned text.
 
-The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [setup and repeatability](docs/setup.md) for the model and runtime settings.
+The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [hardware and setup](docs/hardware.md) and the [machine-readable backend configurations](configs/backends.json).
 
 ## Experiments
 
-- [Original benchmark prompt in Russian](examples/car/prompt.ru.txt).
-- [Measured timings, failures, and fixes](benchmarks/results.md).
-- [Architecture and experiment method](docs/architecture.md).
-- [Rendered output from the first peer-review run](examples/car/results/peer-review.html), [failed parallel candidate](examples/car/results/parallel-failed-visual.html), and [assisted layered candidate](examples/car/results/parallel-assisted.html).
+- [Complete Canvas experiment](experiments/2026-11-29-canvas-car/README.md).
+- [Architecture](docs/architecture.md) and [experiment method](docs/methodology.md).
+- [Measured timings, failures, and fixes](experiments/2026-11-29-canvas-car/results.md).
 
-![Desktop frame of the peer-review result](examples/car/results/peer-review-desktop.png)
+![Desktop frame of the peer-review result](experiments/2026-11-29-canvas-car/screenshots/peer-review-desktop.png)
 
 Open the HTML files locally. They contain their own Canvas code and request no external assets. The example captures a real application workflow, with one small informal task outside Canvas validating general synthesis in the local development build. Universal quality across task types still requires a controlled benchmark.
 
 ```bash
 python3 -B -m unittest discover -s tests -v
+python3 -B scripts/verify_experiment.py
 ```

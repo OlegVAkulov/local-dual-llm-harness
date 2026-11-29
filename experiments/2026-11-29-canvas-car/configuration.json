@@ -1,0 +1,15 @@
+{
+  "experiment_date": "2026-11-29",
+  "prompt": "prompt.txt",
+  "hardware": {"gpu": "NVIDIA RTX 3060", "count": 2, "memory_gib_per_gpu": 12, "host_ddr4_gb": 40},
+  "ensemble_backend_config": "../../configs/backends.json",
+  "context_tokens_per_model": 98304,
+  "single_model_controls": [
+    {"id": "sq20_strata", "model": "Inkling 2 Mini SQ-20 v2", "engine": "Strata", "gpus": 2, "ctx": 98304, "kv": "k8v8", "vision": "GPU", "image_max_megapixels": 0.8},
+    {"id": "inkling_q8", "model": "Inkling 2 Mini UD-Q8_K_XL", "engine": "llama.cpp b12588", "ctx": 98304, "vision": "CPU"}
+  ],
+  "image_references": {"included": false, "changed_between_runs": true},
+  "diagnostic_variants": ["parallel_complete", "parallel_assisted_geometry"],
+  "report": "results.md",
+  "timings": "timings.csv"
+}

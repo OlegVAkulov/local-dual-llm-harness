@@ -1,16 +1,16 @@
 # Experiment record
 
-29 November 2026. Two RTX 3060 12 GiB cards. Times are wall time from the first user turn unless specified. The Canvas input was the [original prompt](../examples/car/prompt.ru.txt). Reference images differed between some historical runs and are excluded from this package.
+29 November 2026. Two RTX 3060 12 GiB cards. Times are wall time from the first user turn unless specified. The Canvas input was the [original prompt](prompt.txt). Reference images differed between some historical runs and are excluded from this package.
 
 [Machine-readable timing table](timings.csv). Empty fields indicate measurements that were not recorded.
 
 | Output | Viewport captures |
 | --- | --- |
-| SQ-20 v2 single-model control | [HTML](../examples/car/results/sq20.html), [desktop](../examples/car/results/sq20-desktop.png) |
-| Inkling UD-Q8_K_XL single-model control | [HTML](../examples/car/results/q8.html), [desktop](../examples/car/results/q8-desktop.png) |
-| Peer-review visual reference | [Desktop](../examples/car/results/peer-review-desktop.png), [mobile](../examples/car/results/peer-review-mobile.png) |
-| Complete parallel run with a duplicate vehicle | [Mobile](../examples/car/results/parallel-failed-mobile.png) |
-| Layered run with shared geometry | [Mobile](../examples/car/results/parallel-assisted-mobile.png) |
+| SQ-20 v2 single-model control | [HTML](variants/sq20.html), [desktop](screenshots/sq20-desktop.png) |
+| Inkling UD-Q8_K_XL single-model control | [HTML](variants/q8.html), [desktop](screenshots/q8-desktop.png) |
+| Peer-review visual reference | [Desktop](screenshots/peer-review-desktop.png), [mobile](screenshots/peer-review-mobile.png) |
+| Complete parallel run with a duplicate vehicle | [Mobile](screenshots/parallel-failed-mobile.png) |
+| Layered run with shared geometry | [Mobile](screenshots/parallel-assisted-mobile.png) |
 
 | Run | First HTML | First browser check | End of turn | Outcome |
 | --- | ---: | ---: | ---: | --- |
@@ -35,5 +35,6 @@ The single-model controls both used a 98,304-token window. SQ-20 v2 ran on both 
 | Code was rejected despite a valid final block | The output included prose and two code blocks. Both selected functions later passed a syntax check. | In the diagnostic adapter, extract the last matching block and retry only the missing module once. |
 | Early technical PASS missed appearance defects | The Canvas was running, but wheels were above the body and a second car was drawn in the scenery layer. | Diagnostic run captured independent world, vehicle and combined frames. Separate technical and visual findings and recheck after repair. |
 | Same-chat feedback appeared out of context | Workers received the latest remark without the previous project details. Another turn sent feedback back into the already completed review phase, so both models reviewed old frames and no file changed. | Provide a chat-local context digest and route new remarks as new work. Reuse actual file and check outputs in parallel review. Disable task-specific dispatch for clean repeats. |
+| Client rejected a nested model lookup | The model tried to use the client’s subagent registry to call the already running local backends. The client disallowed those providers in the session. | The gateway owns delegation. Filter nested subagent tools while retaining normal file, browser and verification tools. |
 
 For this sample, the output with shared geometry is **assisted diagnostic evidence**. It shows tool routing, coordination, and a failure caught by checks. It does not establish that the two-model system can independently produce that quality with a general gateway. The public gateway has no path-based dispatch or geometry injection. Its portable build is verified with contract fixtures, and the clean full local re-run is still pending.
