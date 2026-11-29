@@ -1,0 +1,74 @@
+[
+  {
+    "file": "01-car-light.jpg",
+    "width": 1078,
+    "height": 720,
+    "bytes": 173414,
+    "sha256": "8fd43ee32c155083fa7d700aca33702e59123659bfdc85ced4f3481c1faa88a8",
+    "source": "https://unsplash.com/photos/oeF4s0qhQN8",
+    "use": "Красный кузов, отражение закатного света, тень под машиной."
+  },
+  {
+    "file": "02-car-wheels.jpg",
+    "width": 481,
+    "height": 720,
+    "bytes": 50166,
+    "sha256": "3fd4750b889ffdd2086eac7117a7f340eb1695b02504f7377d519bc1c99debfa",
+    "source": "https://unsplash.com/photos/a-red-sports-car-tMTAVNXwt14",
+    "use": "Пропорции купе, арки и контакт колёс с дорогой."
+  },
+  {
+    "file": "03-road.jpg",
+    "width": 1100,
+    "height": 619,
+    "bytes": 125540,
+    "sha256": "8e5573133ba449603e8adc641cb6dc5c684142b34a306beba90653ace3ad6216",
+    "source": "https://unsplash.com/photos/a-fenced-off-road-with-a-sunset-in-the-background-Mi0Ut6GnS5U",
+    "use": "Линия дороги и обочины на закате."
+  },
+  {
+    "file": "04-sky.jpg",
+    "width": 1080,
+    "height": 720,
+    "bytes": 55055,
+    "sha256": "59419d0a37181874958375dd50b85da6818a29ec8a1c309915ae384396467eb5",
+    "source": "https://unsplash.com/photos/vibrant-purple-and-pink-clouds-at-sunset-over-mountains-ETDjLktMEAQ",
+    "use": "Форма облаков и градиент закатного неба."
+  },
+  {
+    "file": "05-mountains.jpg",
+    "width": 1100,
+    "height": 688,
+    "bytes": 71063,
+    "sha256": "cc44718aa30d6eb87b44bec84408271f314b9bda67bd2bc6bafb68014d29150f",
+    "source": "https://unsplash.com/photos/a-mountain-range-with-a-sunset-Ah6icNFn7Yk",
+    "use": "Дальние горы, воздушная перспектива и разделение планов."
+  },
+  {
+    "file": "06-hill-and-oak.jpg",
+    "width": 1080,
+    "height": 720,
+    "bytes": 142747,
+    "sha256": "36e61013532344fbf6ec599e5ff76f16d2a61544e99ed9a086cab95f4ce3ca56",
+    "source": "https://unsplash.com/photos/a-tree-on-a-hill-with-a-blue-sky-in-the-background-QfeYwsquwpo",
+    "use": "Холм, ритм склона и очертания кроны."
+  },
+  {
+    "file": "07-tree-and-ridges.jpg",
+    "width": 1080,
+    "height": 720,
+    "bytes": 150935,
+    "sha256": "0555139f33ebcbd1b95b30dd50a8db0ca0ae9c511f284783f6a8309377621835",
+    "source": "https://unsplash.com/photos/a-lone-tree-on-a-hill-with-mountains-in-the-background-mlVtwBzgyy0",
+    "use": "Сочетание дерева переднего плана и горного задника."
+  },
+  {
+    "file": "08-brush-and-grass.jpg",
+    "width": 1100,
+    "height": 588,
+    "bytes": 175214,
+    "sha256": "7fd12cf894fa5c0438dcd4f811ea7060a29328605c3c590fc5ca2fe406ece92f",
+    "source": "https://unsplash.com/photos/a-field-of-dry-grass-TKbGbD8qTb8",
+    "use": "Низкая растительность, кусты и текстура сухой травы."
+  }
+]
