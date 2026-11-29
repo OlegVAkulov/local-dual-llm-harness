@@ -1,0 +1,4 @@
+* text=auto eol=lf
+examples/car/prompt.ru.txt -text
+examples/car/results/*.html -text
+*.png binary

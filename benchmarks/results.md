@@ -1,0 +1,34 @@
+# Experiment record
+
+29 November 2026. Two RTX 3060 12 GiB cards. Times are wall time from the first user turn unless specified. The Canvas input was the [original prompt](../examples/car/prompt.ru.txt). Reference images differed between some historical runs and are excluded from this package.
+
+[Machine-readable timing table](timings.csv). Empty fields indicate measurements that were not recorded.
+
+| Output | Viewport captures |
+| --- | --- |
+| Peer-review visual reference | [Desktop](../examples/car/results/peer-review-desktop.png), [mobile](../examples/car/results/peer-review-mobile.png) |
+| Complete parallel run with a duplicate vehicle | [Mobile](../examples/car/results/parallel-failed-mobile.png) |
+| Layered run with shared geometry | [Mobile](../examples/car/results/parallel-assisted-mobile.png) |
+
+| Run | First HTML | First browser check | End of turn | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| SQ-20 v2 single-model reference in Strata | 3:09 | 3:17, pass | 13:15 | Fast comparison. Wheel placement and road-marking direction had visible defects. |
+| Inkling Fast + Bonsai, shared chat and peer review | 23:36 | 25:11, pass | 54:52 | Best visual candidate in the local human review. Transport retries lengthened the run. Final save landed before an Inkling abort. |
+| Parallel modules, first attempt | Absent | Not run | 2:11.5 | Both models returned their code, but the gateway rejected a response with commentary and two fenced blocks. |
+| Parallel modules, complete run | 2:20.9 | 2:27.0, pass | 5:11.8 | Browser checks passed. Human review found wheels above the body and a duplicate vehicle after repair. |
+| Parallel modules with shared geometry and layer review | 2:29.7 | 2:36.1, fail | 5:05.9 | The adapter supplied geometry. Both reviewers approved the final frames, while a mobile grass count still reached zero in the browser run. The gateway withheld acceptance. |
+
+The complete parallel run had 62.832 s of overlap in implementation and 170.886 s across all model phases. The assisted layered run had 62.540 s in implementation and 163.121 s across all phases. Overlap means intersection of backend request times, including prefill and decoding. It is independent of the UI’s token display. During representative concurrent implementation samples both GPUs exceeded 85% utilization. Per-model decoding during implementation of the 5:11.8 run was 43.92 tok/s for Inkling and 40.69 tok/s for Bonsai.
+
+## Failures and changes
+
+| Failure | Evidence | Change |
+| --- | --- | --- |
+| Initial stream timed out waiting for response headers | The gateway buffered output before returning headers, and the client retried. UI throughput also displayed a delivery burst as an implausible generation rate. | Send SSE headers promptly and emit keepalives. Measure decoding at the engines. |
+| Inkling process aborted | GGML graph-object pool required 24,077,152 bytes and had 24,076,784. The preceding request used about 50.6K tokens. | Raised the local Inkling graph reserve from 32 to 64 nodes per tensor and enabled supervised restart in the experiment. A 49.7K cached-prefix image probe passed after the patch. The exact abort shape was not reproduced after the patch. |
+| Batched tool images were rejected | The client returned multiple text tool results plus one combined image message. | Associate grouped images with tool results in their recorded order. |
+| Code was rejected despite a valid final block | The output included prose and two code blocks. Both selected functions later passed a syntax check. | In the diagnostic adapter, extract the last matching block and retry only the missing module once. |
+| Early technical PASS missed appearance defects | The Canvas was running, but wheels were above the body and a second car was drawn in the scenery layer. | Diagnostic run captured independent world, vehicle and combined frames. Separate technical and visual findings and recheck after repair. |
+| Same-chat feedback appeared out of context | Workers received the latest remark without the previous project details. Another turn sent feedback back into the already completed review phase, so both models reviewed old frames and no file changed. | Provide a chat-local context digest and route new remarks as new work. Reuse actual file and check outputs in parallel review. Disable task-specific dispatch for clean repeats. |
+
+For this sample, the output with shared geometry is **assisted diagnostic evidence**. It shows tool routing, coordination, and a failure caught by checks. It does not establish that the two-model system can independently produce that quality with a general gateway. The public gateway has no path-based dispatch or geometry injection. Its portable build is verified with contract fixtures, and the clean full local re-run is still pending.

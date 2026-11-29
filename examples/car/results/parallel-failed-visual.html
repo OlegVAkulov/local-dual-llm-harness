@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Поездка</title><style>html,body{margin:0;overflow:hidden;background:#151b28}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas aria-label="Поездка автомобиля"></canvas><script>
+(() => {
+"use strict";
+function drawWorld(ctx, s) {
+  const w = s.w, h = s.h, t = s.t, d = s.distance, roadY = s.roadY;
+  const horizon = h * 0.52;
+
+  // ---- Sky (warm sunset, cool distant hills) ----
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+  skyGrad.addColorStop(0, '#5b3a6b');
+  skyGrad.addColorStop(0.35, '#c95d6e');
+  skyGrad.addColorStop(0.65, '#f08a4b');
+  skyGrad.addColorStop(1, '#ffc46b');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, horizon);
+
+  // Sun low on horizon
+  const sunX = w * 0.62, sunY = horizon - h * 0.03;
+  const sunGrad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, h * 0.22);
+  sunGrad.addColorStop(0, 'rgba(255,230,170,0.95)');
+  sunGrad.addColorStop(0.25, 'rgba(255,180,90,0.55)');
+  sunGrad.addColorStop(1, 'rgba(255,150,70,0)');
+  ctx.fillStyle = sunGrad;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, h * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffe9b0';
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, h * 0.018, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ---- Distant mountains (cool, parallax slow) ----
+  const mScale = 0.06;
+  const mOff = (d * mScale) % (w * 2);
+  ctx.fillStyle = '#4a4a66';
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  for (let x = -mOff; x <= w + mOff; x += 8) {
+    const worldX = x + mOff;
+    const y = horizon - 30 - 50 * Math.sin(worldX * 0.008) - 25 * Math.sin(worldX * 0.017 + 1.3);
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(w, horizon);
+  ctx.closePath();
+  ctx.fill();
+
+  // ---- Mid hills (cooler, slower) ----
+  const hillScale = 0.12;
+  const hillOff = (d * hillScale) % (w * 2);
+  ctx.fillStyle = '#5e5a6e';
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  for (let x = -hillOff; x <= w + hillOff; x += 8) {
+    const worldX = x + hillOff;
+    const y = horizon - 10 - 35 * Math.sin(worldX * 0.006 + 0.5) - 15 * Math.sin(worldX * 0.013 + 2.1);
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(w, horizon);
+  ctx.closePath();
+  ctx.fill();
+
+  // ---- Near hills / fields (warm, faster) ----
+  const nearScale = 0.22;
+  const nearOff = (d * nearScale) % (w * 2);
+  ctx.fillStyle = '#8a6a4a';
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  for (let x = -nearOff; x <= w + nearOff; x += 8) {
+    const worldX = x + nearOff;
+    const y = horizon - 5 - 20 * Math.sin(worldX * 0.005 + 1.1) - 10 * Math.sin(worldX * 0.011 + 0.3);
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(w, horizon);
+  ctx.closePath();
+  ctx.fill();
+
+  // ---- Ground / fields (warm golden) ----
+  const groundGrad = ctx.createLinearGradient(0, horizon, 0, h);
+  groundGrad.addColorStop(0, '#a88050');
+  groundGrad.addColorStop(0.5, '#c49a5e');
+  groundGrad.addColorStop(1, '#d8b070');
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(0, horizon, w, h - horizon);
+
+  // ---- Road (horizontal side-view strip) ----
+  const roadTop = roadY - h * 0.08;
+  const roadBottom = roadY + h * 0.04;
+  ctx.fillStyle = '#5a5a60';
+  ctx.fillRect(0, roadTop, w, roadBottom - roadTop);
+
+  // Road edge lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, roadTop + 2);
+  ctx.lineTo(w, roadTop + 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, roadBottom - 2);
+  ctx.lineTo(w, roadBottom - 2);
+  ctx.stroke();
+
+  // Dashed center line (leftward motion)
+  const dashPeriod = 60;
+  const dashOff = (d * 0.4) % dashPeriod;
+  ctx.strokeStyle = 'rgba(255,255,200,0.6)';
+  ctx.lineWidth = 3;
+  const dashCount = Math.ceil(w / dashPeriod) + 2;
+  for (let i = -1; i < dashCount; i++) {
+    const x = i * dashPeriod + dashOff;
+    if (x < -dashPeriod || x > w + dashPeriod) continue;
+    const y = (roadTop + roadBottom) / 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dashPeriod * 0.5, y);
+    ctx.stroke();
+  }
+
+  // ---- Trees (cypress-like, near road, fast parallax) ----
+  const treeScale = 0.35;
+  const treePeriod = 180;
+  const treeOff = (d * treeScale) % treePeriod;
+  const treeCount = Math.ceil(w / treePeriod) + 2;
+  for (let i = -1; i < treeCount; i++) {
+    const wx = i * treePeriod + treeOff;
+    const x = wx;
+    if (x < -60 || x > w + 60) continue;
+    // Alternate sides of road
+    const side = (i % 2 === 0) ? -1 : 1;
+    const p = Math.min(1, Math.max(0, (x + 60) / (w + 120)));
+    const size = 10 + 30 * p;
+    const tx = x;
+    const ty = roadTop - 5 - p * 10;
+    // Draw cypress
+    ctx.fillStyle = '#2e3a2a';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - size * 1.6);
+    ctx.quadraticCurveTo(tx + size * 0.35, ty - size * 0.8, tx, ty);
+    ctx.quadraticCurveTo(tx - size * 0.35, ty - size * 0.8, tx, ty - size * 1.6);
+    ctx.fill();
+    s.mark('tree', { x: tx, y: ty, size: size });
+  }
+
+  // ---- Poles (roadside, fast) ----
+  const poleScale = 0.45;
+  const polePeriod = 140;
+  const poleOff = (d * poleScale) % polePeriod;
+  const poleCount = Math.ceil(w / polePeriod) + 2;
+  for (let i = -1; i < poleCount; i++) {
+    const wx = i * polePeriod + poleOff;
+    const x = wx;
+    if (x < -40 || x > w + 40) continue;
+    const side = (i % 2 === 0) ? -1 : 1;
+    const p = Math.min(1, Math.max(0, (x + 40) / (w + 80)));
+    const size = 8 + 25 * p;
+    const px = x;
+    const py = roadTop - 5 - p * 10;
+    ctx.strokeStyle = '#3a3a3a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px, py - size);
+    ctx.stroke();
+    // Lamp head
+    ctx.fillStyle = '#555';
+    ctx.beginPath();
+    ctx.arc(px, py - size, 3, 0, Math.PI * 2);
+    ctx.fill();
+    s.mark('pole', { x: px, y: py, size: size });
+  }
+
+  // ---- Grass / bushes (foreground, fastest) ----
+  const grassScale = 0.6;
+  const grassPeriod = 80;
+  const grassOff = (d * grassScale) % grassPeriod;
+  const grassCount = Math.ceil(w / grassPeriod) + 2;
+  for (let i = -1; i < grassCount; i++) {
+    const wx = i * grassPeriod + grassOff;
+    const x = wx;
+    if (x < -30 || x > w + 30) continue;
+    const p = Math.min(1, Math.max(0, (x + 30) / (w + 60)));
+    const size = 6 + 18 * p;
+    const gy = roadBottom + 10 + p * 20;
+    const gx = x;
+    // Grass tuft
+    ctx.strokeStyle = 'rgba(180,140,80,0.8)';
+    ctx.lineWidth = 1.5;
+    for (let k = -2; k <= 2; k++) {
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + k * 3, gy - size * (0.6 + 0.4 * Math.abs(k) / 2));
+      ctx.stroke();
+    }
+    s.mark('grass', { x: gx, y: gy, size: size });
+  }
+
+  // Bushes
+  const bushScale = 0.5;
+  const bushPeriod = 200;
+  const bushOff = (d * bushScale) % bushPeriod;
+  const bushCount = Math.ceil(w / bushPeriod) + 2;
+  for (let i = -1; i < bushCount; i++) {
+    const wx = i * bushPeriod + bushOff;
+    const x = wx;
+    if (x < -50 || x > w + 50) continue;
+    const p = Math.min(1, Math.max(0, (x + 50) / (w + 100)));
+    const size = 8 + 20 * p;
+    const by = roadBottom + 20 + p * 15;
+    const bx = x;
+    ctx.fillStyle = 'rgba(100,110,70,0.7)';
+    ctx.beginPath();
+    ctx.arc(bx, by, size, 0, Math.PI * 2);
+    ctx.fill();
+    s.mark('bush', { x: bx, y: by, size: size });
+  }
+
+  // ---- Car (side profile, facing right) ----
+  const carW = w * 0.28;
+  const carH = h * 0.12;
+  const wheelR = carH * 0.35;
+  const carX = w * 0.5;
+  const carBottom = roadY;
+  const carTop = carBottom - carH;
+  const wheelY = carBottom - wheelR;
+  const wheelLeftX = carX - carW * 0.3;
+  const wheelRightX = carX + carW * 0.3;
+  const wheelAngle = (d * 0.05) % (Math.PI * 2);
+
+  // Contact shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(carX, carBottom + 2, carW * 0.45, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body
+  ctx.fillStyle = '#d43a3a';
+  ctx.beginPath();
+  ctx.moveTo(carX - carW * 0.5, carBottom - carH * 0.4);
+  ctx.lineTo(carX - carW * 0.5, carTop + carH * 0.3);
+  ctx.quadraticCurveTo(carX - carW * 0.3, carTop, carX - carW * 0.1, carTop);
+  ctx.lineTo(carX + carW * 0.3, carTop);
+  ctx.quadraticCurveTo(carX + carW * 0.5, carTop + carH * 0.3, carX + carW * 0.5, carBottom - carH * 0.4);
+  ctx.lineTo(carX + carW * 0.5, carBottom - carH * 0.1);
+  ctx.lineTo(carX - carW * 0.5, carBottom - carH * 0.1);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cabin / glass
+  ctx.fillStyle = 'rgba(180,220,255,0.8)';
+  ctx.beginPath();
+  ctx.moveTo(carX - carW * 0.3, carTop + carH * 0.3);
+  ctx.lineTo(carX - carW * 0.1, carTop);
+  ctx.lineTo(carX + carW * 0.3, carTop);
+  ctx.lineTo(carX + carW * 0.3, carTop + carH * 0.3);
+  ctx.closePath();
+  ctx.fill();
+
+  // Headlight (front, right)
+  ctx.fillStyle = '#fff8d0';
+  ctx.beginPath();
+  ctx.arc(carX + carW * 0.5, carBottom - carH * 0.3, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tail light (rear, left)
+  ctx.fillStyle = '#ff5555';
+  ctx.beginPath();
+  ctx.arc(carX - carW * 0.5, carBottom - carH * 0.3, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wheel arches
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.arc(wheelLeftX, wheelY, wheelR + 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(wheelRightX, wheelY, wheelR + 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tires
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.arc(wheelLeftX, wheelY, wheelR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(wheelRightX, wheelY, wheelR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rims
+  ctx.fillStyle = '#ccc';
+  ctx.beginPath();
+  ctx.arc(wheelLeftX, wheelY, wheelR * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(wheelRightX, wheelY, wheelR * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Spokes (rotating clockwise for rightward motion)
+  ctx.strokeStyle = '#888';
+  ctx.lineWidth = 2;
+  for (let k = 0; k < 4; k++) {
+    const angle = wheelAngle + k * (Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(wheelLeftX, wheelY);
+    ctx.lineTo(wheelLeftX + Math.cos(angle) * wheelR * 0.5, wheelY + Math.sin(angle) * wheelR * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(wheelRightX, wheelY);
+    ctx.lineTo(wheelRightX + Math.cos(angle) * wheelR * 0.5, wheelY + Math.sin(angle) * wheelR * 0.5);
+    ctx.stroke();
+  }
+}
+function drawVehicle(ctx, s) {
+  const w = s.w, h = s.h;
+  const roadY = s.roadY;
+  const t = s.t;
+  const dist = s.distance;
+  const wheelR = Math.min(w, h) * 0.085;
+  const wheelbase = Math.min(w * 0.42, 360);
+  const cx = w * 0.5;
+  const cy = roadY - wheelR * 0.35;
+  const bodyBob = Math.sin(t * 6.5) * 1.6 + Math.sin(t * 11.3) * 0.9;
+  const frontX = cx - wheelbase * 0.5;
+  const rearX = cx + wheelbase * 0.5;
+  const frontY = roadY - wheelR;
+  const rearY = roadY - wheelR;
+  const bodyY = cy + bodyBob;
+
+  // soft contact shadow
+  ctx.save();
+  ctx.globalAlpha = 0.32;
+  const sh = ctx.createRadialGradient(cx, roadY - 2, 10, cx, roadY - 2, wheelbase * 0.72);
+  sh.addColorStop(0, 'rgba(0,0,0,0.55)');
+  sh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh;
+  ctx.beginPath();
+  ctx.ellipse(cx, roadY - 2, wheelbase * 0.72, wheelR * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  function drawWheel(x, y, r, phase) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#16181c';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#22262c';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8ecf0';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9aa1aa';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.rotate(phase);
+    ctx.strokeStyle = '#f4f7fa';
+    ctx.lineWidth = Math.max(2.5, r * 0.11);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 / 6) * i;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r * 0.58, Math.sin(a) * r * 0.58);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#d8b84a';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2a2e34';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const wheelPhase = dist / wheelR;
+  drawWheel(frontX, frontY, wheelR, wheelPhase);
+  drawWheel(rearX, rearY, wheelR, wheelPhase);
+
+  ctx.save();
+  ctx.translate(0, bodyY - cy);
+  const L = wheelbase * 1.42;
+  const H = wheelR * 1.55;
+  const x0 = cx - L * 0.5;
+  const y0 = cy - H * 0.55;
+  const grad = ctx.createLinearGradient(x0, y0, x0, y0 + H);
+  grad.addColorStop(0, '#ff5a4a');
+  grad.addColorStop(0.45, '#d81f2a');
+  grad.addColorStop(1, '#7a0d18');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(x0 + L * 0.02, y0 + H * 0.72);
+  ctx.quadraticCurveTo(x0 + L * 0.05, y0 + H * 0.42, x0 + L * 0.22, y0 + H * 0.38);
+  ctx.quadraticCurveTo(x0 + L * 0.38, y0 + H * 0.05, x0 + L * 0.55, y0 + H * 0.02);
+  ctx.quadraticCurveTo(x0 + L * 0.78, y0 + H * 0.08, x0 + L * 0.92, y0 + H * 0.35);
+  ctx.quadraticCurveTo(x0 + L * 0.98, y0 + H * 0.45, x0 + L * 0.97, y0 + H * 0.62);
+  ctx.lineTo(x0 + L * 0.95, y0 + H * 0.78);
+  ctx.quadraticCurveTo(x0 + L * 0.5, y0 + H * 0.9, x0 + L * 0.05, y0 + H * 0.82);
+  ctx.closePath();
+  ctx.fill();
+
+  // soft sky reflection
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  const sky = ctx.createLinearGradient(x0, y0, x0, y0 + H * 0.45);
+  sky.addColorStop(0, 'rgba(255,230,180,0.9)');
+  sky.addColorStop(1, 'rgba(255,230,180,0)');
+  ctx.fillStyle = sky;
+  ctx.beginPath();
+  ctx.moveTo(x0 + L * 0.08, y0 + H * 0.42);
+  ctx.quadraticCurveTo(x0 + L * 0.4, y0 + H * 0.08, x0 + L * 0.9, y0 + H * 0.38);
+  ctx.lineTo(x0 + L * 0.9, y0 + H * 0.48);
+  ctx.quadraticCurveTo(x0 + L * 0.45, y0 + H * 0.22, x0 + L * 0.08, y0 + H * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // glass
+  ctx.fillStyle = 'rgba(180,220,235,0.9)';
+  ctx.beginPath();
+  ctx.moveTo(x0 + L * 0.28, y0 + H * 0.36);
+  ctx.quadraticCurveTo(x0 + L * 0.42, y0 + H * 0.08, x0 + L * 0.58, y0 + H * 0.10);
+  ctx.quadraticCurveTo(x0 + L * 0.72, y0 + H * 0.12, x0 + L * 0.78, y0 + H * 0.34);
+  ctx.lineTo(x0 + L * 0.72, y0 + H * 0.42);
+  ctx.quadraticCurveTo(x0 + L * 0.5, y0 + H * 0.36, x0 + L * 0.28, y0 + H * 0.36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.beginPath();
+  ctx.moveTo(x0 + L * 0.32, y0 + H * 0.34);
+  ctx.quadraticCurveTo(x0 + L * 0.45, y0 + H * 0.12, x0 + L * 0.55, y0 + H * 0.12);
+  ctx.lineTo(x0 + L * 0.5, y0 + H * 0.34);
+  ctx.closePath();
+  ctx.fill();
+
+  // panel seams
+  ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0 + L * 0.5, y0 + H * 0.42);
+  ctx.lineTo(x0 + L * 0.5, y0 + H * 0.8);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x0 + L * 0.18, y0 + H * 0.42);
+  ctx.quadraticCurveTo(x0 + L * 0.35, y0 + H * 0.36, x0 + L * 0.48, y0 + H * 0.40);
+  ctx.stroke();
+
+  // headlight
+  ctx.fillStyle = '#fff6c8';
+  ctx.beginPath();
+  ctx.ellipse(x0 + L * 0.06, y0 + H * 0.55, L * 0.035, H * 0.06, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // taillight
+  ctx.fillStyle = '#ff2a2a';
+  ctx.beginPath();
+  ctx.ellipse(x0 + L * 0.95, y0 + H * 0.52, L * 0.025, H * 0.05, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // side skirt
+  ctx.fillStyle = '#1a1d22';
+  ctx.fillRect(x0 + L * 0.18, y0 + H * 0.78, L * 0.62, H * 0.08);
+
+  // door handle
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(x0 + L * 0.55, y0 + H * 0.58, L * 0.06, H * 0.035);
+
+  // spoiler
+  ctx.fillStyle = '#b3121f';
+  ctx.beginPath();
+  ctx.moveTo(x0 + L * 0.88, y0 + H * 0.34);
+  ctx.lineTo(x0 + L * 0.98, y0 + H * 0.30);
+  ctx.lineTo(x0 + L * 0.95, y0 + H * 0.42);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+const counts = Object.create(null);
+window.canvasScene = { counts, elapsed: 0 };
+let start;
+function frame(now) {
+    start ??= now;
+    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
+        canvas.width = Math.round(w*dpr);
+        canvas.height = Math.round(h*dpr);
+    }
+    const t = (now-start)/1000;
+    window.canvasScene.elapsed = t;
+    for (const key of ["tree","pole","grass","bush"]) counts[key] = 0;
+    const s = Object.freeze({ w, h, t, distance:t*190, roadY:h*.83,
+        mark(kind) { if (Object.hasOwn(counts, kind)) counts[kind]++; }
+    });
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.save(); drawWorld(ctx,s); ctx.restore();
+    ctx.save(); drawVehicle(ctx,s); ctx.restore();
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script></html>

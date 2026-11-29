@@ -1,0 +1,54 @@
+# Local Dual LLM Harness
+
+> Can two affordable GPUs running independent local LLMs collaborate to produce better results than a single larger model?
+
+Могут ли две бюджетные видеокарты с независимыми локальными моделями совместно выдавать более качественный результат, чем одна большая модель?
+
+The project tests that question with open prompts, comparable inputs, real artifacts, and documented failures.
+
+Run two local OpenAI-compatible model servers behind one endpoint. The gateway asks both models to propose a division of work, runs their assigned work concurrently, and collects cross-reviews. It can ask both models to examine real tool output, files, and images. One model integrates the evidence and uses the client’s existing tool interface.
+
+The example is a self-contained Canvas animation. The gateway does not recognize its filename or inject a scene, task-specific roles, assets, or an expected output path. The example includes earlier diagnostic runs that did use specialized scaffolding. Their results are labeled separately.
+
+## Run locally
+
+Use Python 3.10+ and two already configured local inference servers. Each must expose `POST /v1/chat/completions`. The readiness probe expects llama.cpp-style `GET /props` from each backend. The resulting API binds to `127.0.0.1` and expects a compatible chat or agent client to maintain history and execute tools. Browser and filesystem tools belong to that client.
+
+Default upstreams: `http://127.0.0.1:8080` with model ID `inkling-fast`, and `http://127.0.0.1:8081` with model ID `bonsai-27b`. Configure those APIs first. To check a different deployment, set the environment variables below before starting the gateway.
+
+```bash
+python3 src/gateway.py
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS http://127.0.0.1:8000/v1/models
+curl -fsS http://127.0.0.1:8000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local-dual","messages":[{"role":"user","content":"Compute 17+25 and independently check the answer."}],"max_tokens":768}'
+```
+
+| Variable | Default |
+| --- | --- |
+| `PAIR_PRIMARY_URL`, `PAIR_SECONDARY_URL` | `http://127.0.0.1:8080`, `http://127.0.0.1:8081` |
+| `PAIR_PRIMARY_MODEL`, `PAIR_SECONDARY_MODEL` | `inkling-fast`, `bonsai-27b` |
+| `PAIR_MODEL`, `PAIR_PORT` | `local-dual`, `8000` |
+| `PAIR_CONTEXT` | `98304`, expected context for each backend |
+| `PAIR_RUNS` | `runs/`, private local stage metrics |
+| `PAIR_TRACE_TEXT` | Unset. Set to `1` to store generated stage text locally. |
+
+Configure one OpenAI-compatible provider in your agent client. Use base URL `http://127.0.0.1:8000/v1`, model `local-dual`, and the context configured on both servers. For a client on a different machine, forward the loopback port over SSH. A filename submitted to an agent client is read by its local file tool, then the gateway receives the returned text.
+
+The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [setup and repeatability](docs/setup.md) for the model and runtime settings.
+
+## Experiments
+
+- [Original benchmark prompt in Russian](examples/car/prompt.ru.txt).
+- [Measured timings, failures, and fixes](benchmarks/results.md).
+- [Architecture and experiment method](docs/architecture.md).
+- [Rendered output from the first peer-review run](examples/car/results/peer-review.html), [failed parallel candidate](examples/car/results/parallel-failed-visual.html), and [assisted layered candidate](examples/car/results/parallel-assisted.html).
+
+![Desktop frame of the peer-review result](examples/car/results/peer-review-desktop.png)
+
+Open the HTML files locally. They contain their own Canvas code and request no external assets. The example captures a real application workflow, with one small informal task outside Canvas validating general synthesis in the local development build. Universal quality across task types still requires a controlled benchmark.
+
+```bash
+python3 -B -m unittest discover -s tests -v
+```

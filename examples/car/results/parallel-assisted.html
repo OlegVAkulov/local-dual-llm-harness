@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Поездка</title><style>html,body{margin:0;overflow:hidden;background:#151b28}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas aria-label="Поездка автомобиля"></canvas><script>
+(() => {
+"use strict";
+function drawWorld(ctx, s) {
+  const W = s.w, H = s.h, horizon = s.horizon, roadY = s.roadY;
+  const dist = s.distance;
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#3a2a5e'); sky.addColorStop(0.45, '#b85a7a'); sky.addColorStop(0.78, '#ff8a4a'); sky.addColorStop(1, '#ffc46b');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizon + 2);
+  // sun
+  const sunX = W * 0.62, sunY = horizon - H * 0.035;
+  const glow = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * 0.32);
+  glow.addColorStop(0, 'rgba(255,230,160,0.95)'); glow.addColorStop(0.25, 'rgba(255,180,90,0.55)'); glow.addColorStop(1, 'rgba(255,150,70,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, horizon + 2);
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(sunX, sunY, Math.max(10, H * 0.035), 0, Math.PI * 2); ctx.fill();
+  // clouds clipped to sky
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, horizon); ctx.clip();
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 5; i++) {
+    const cw = W * (0.18 + (i % 3) * 0.07), ch = H * 0.018;
+    const cx = ((i * 0.23 * W - dist * 0.02) % (W + cw) + W + cw) % (W + cw) - cw * 0.5;
+    const cy = Math.min(H * (0.08 + (i % 3) * 0.07), horizon - ch - 2);
+    ctx.fillStyle = i % 2 ? 'rgba(255,170,120,0.55)' : 'rgba(120,80,120,0.45)';
+    ctx.beginPath(); ctx.ellipse(cx, cy, cw * 0.5, ch, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  // far ridges
+  function ridge(baseY, amp, color, speed, seed) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, baseY);
+    for (let x = 0; x <= W; x += 8) {
+      const wx = x + dist * speed;
+      const y = baseY - (Math.sin(wx * 0.004 + seed) * amp + Math.sin(wx * 0.011 + seed * 2) * amp * 0.45);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, horizon + 2); ctx.lineTo(0, horizon + 2); ctx.closePath(); ctx.fill();
+  }
+  ridge(horizon - H * 0.02, H * 0.05, '#6d5a86', 0.06, 1.7);
+  ridge(horizon + H * 0.01, H * 0.07, '#4a3f63', 0.12, 4.2);
+  // near hills
+  function hills(baseY, amp, color, speed, seed) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, baseY);
+    for (let x = 0; x <= W; x += 10) {
+      const wx = x + dist * speed;
+      const y = baseY - (Math.sin(wx * 0.003 + seed) * amp + Math.sin(wx * 0.009 + seed * 1.7) * amp * 0.5);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, s.roadTop); ctx.lineTo(0, s.roadTop); ctx.closePath(); ctx.fill();
+  }
+  hills(s.roadTop - H * 0.02, H * 0.09, '#8a6a4a', 0.22, 2.3);
+  hills(s.roadTop - H * 0.04, H * 0.06, '#a87a4e', 0.32, 5.1);
+  // road
+  const roadTop = s.roadTop, roadBottom = s.roadBottom;
+  ctx.fillStyle = '#3b3a44'; ctx.fillRect(0, roadTop, W, roadBottom - roadTop);
+  ctx.fillStyle = '#2e2d36'; ctx.fillRect(0, roadBottom - 4, W, 4);
+  // shoulders
+  ctx.fillStyle = '#c9a86a'; ctx.fillRect(0, roadTop - 6, W, 6); ctx.fillRect(0, roadBottom, W, 5);
+  // grass strip above road
+  ctx.fillStyle = '#7a8a4a'; ctx.fillRect(0, roadTop - 14, W, 8);
+  // center dashes
+  ctx.fillStyle = '#e8d9a0';
+  const dashW = 46, gap = 34, off = dist % (dashW + gap);
+  for (let x = -off; x < W; x += dashW + gap) ctx.fillRect(x, (roadTop + roadBottom) / 2 - 2, dashW, 4);
+  // roadside objects
+  function drawTree(x, baseY, h, kind) {
+    ctx.fillStyle = '#2e2418'; ctx.fillRect(x - 2, baseY - h * 0.35, 4, h * 0.35);
+    ctx.fillStyle = kind === 'tall' ? '#1f3a24' : '#2c4a2a';
+    ctx.beginPath(); ctx.ellipse(x, baseY - h * 0.55, h * 0.16, h * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  function drawPole(x, baseY, h) {
+    ctx.strokeStyle = '#3a3028'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, baseY); ctx.lineTo(x, baseY - h); ctx.stroke();
+    ctx.fillStyle = '#3a3028'; ctx.fillRect(x - 8, baseY - h, 16, 3);
+  }
+  function drawGrass(x, baseY, h) {
+    ctx.strokeStyle = '#d8c27a'; ctx.lineWidth = 2;
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x, baseY); ctx.quadraticCurveTo(x + i * 4, baseY - h * 0.6, x + i * 7, baseY - h); ctx.stroke(); }
+  }
+  function drawBush(x, baseY, r) {
+    ctx.fillStyle = '#4a5a34'; ctx.beginPath(); ctx.ellipse(x, baseY - r * 0.5, r, r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const spacing = 150;
+  const start = Math.floor((dist * 0.55) / spacing) - 1;
+  const end = start + Math.ceil(W / spacing) + 3;
+  for (let i = start; i < end; i++) {
+    const wx = i * spacing;
+    const x = wx - dist * 0.55;
+    if (x < -60 || x > W + 60) continue;
+    const seed = i * 7919;
+    const r = (seed % 1000) / 1000;
+    const baseY = roadTop - 10;
+    if (r < 0.3) { drawTree(x, baseY, 60 + r * 90, r < 0.15 ? 'tall' : 'round'); s.mark('tree'); }
+    else if (r < 0.45) { drawPole(x, roadBottom + 4, 70 + r * 40); s.mark('pole'); }
+    else if (r < 0.75) { drawGrass(x, roadBottom + 6, 22 + r * 30); s.mark('grass'); }
+    else { drawBush(x, roadTop - 8, 14 + r * 16); s.mark('bush'); }
+  }
+}
+function drawVehicle(ctx, s) {
+  const c = s.car;
+  const roadY = s.roadY;
+  const wheelY = c.wheelY;
+  const radius = c.radius;
+
+  // Contact shadow (soft, under the car, on the road)
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = '#1a1a1a';
+  const shadowW = (c.right - c.left) * 0.92;
+  const shadowH = radius * 0.35;
+  const shadowX = c.left + (c.right - c.left) * 0.04;
+  const shadowY = roadY - shadowH * 0.5;
+  ctx.beginPath();
+  ctx.ellipse(
+    shadowX + shadowW / 2,
+    shadowY,
+    shadowW / 2,
+    shadowH / 2,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+  ctx.restore();
+
+  // Suspension offset: subtle vertical bob based on distance (wheel rotation phase)
+  const bob = Math.sin(s.distance * 0.004) * 1.2;
+  const bodyOffset = bob;
+
+  // --- Wheels ---
+  function drawWheel(x, y, r, angle) {
+    // Tire
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#111';
+    ctx.fill();
+    // Tire sidewall highlight
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.92, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Rim
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.65, 0, Math.PI * 2);
+    ctx.fillStyle = '#c0c0c0';
+    ctx.fill();
+    // Rim inner
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+    ctx.fillStyle = '#888';
+    ctx.fill();
+    // Spokes (5 spokes, rotating clockwise as car moves right)
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    for (let i = 0; i < 5; i++) {
+      ctx.rotate(Math.PI * 2 / 5);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r * 0.6, 0);
+      ctx.lineWidth = r * 0.12;
+      ctx.strokeStyle = '#d0d0d0';
+      ctx.stroke();
+    }
+    // Center cap
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+    ctx.fillStyle = '#e0e0e0';
+    ctx.fill();
+    ctx.restore();
+    // Tire tread detail (small notches)
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(Math.PI * 2 / 12);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.95, -0.05, 0.05);
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Wheel angle: clockwise rotation when moving right
+  // angle = distance / radius (radians)
+  const wheelAngle = s.distance / radius;
+
+  drawWheel(c.leftWheelX, wheelY, radius, wheelAngle);
+  drawWheel(c.rightWheelX, wheelY, radius, wheelAngle);
+
+  // --- Car Body ---
+  ctx.save();
+  ctx.translate(0, bodyOffset);
+
+  const left = c.left;
+  const right = c.right;
+  const roof = c.roof;
+  const sill = c.sill;
+
+  // Body path: sleek sports car silhouette, nose right
+  // We draw the body as a filled path with smooth curves
+  ctx.beginPath();
+  // Start at front bottom (nose area, right side)
+  ctx.moveTo(right, sill);
+  // Front bumper curve up to nose
+  ctx.quadraticCurveTo(right + radius * 0.3, sill - radius * 0.2, right + radius * 0.1, roof + (sill - roof) * 0.35);
+  // Hood to windshield
+  ctx.quadraticCurveTo(right - (right - left) * 0.25, roof + (sill - roof) * 0.25, right - (right - left) * 0.45, roof);
+  // Roof
+  ctx.quadraticCurveTo(right - (right - left) * 0.65, roof - (sill - roof) * 0.08, right - (right - left) * 0.8, roof + (sill - roof) * 0.05);
+  // Rear window to tail
+  ctx.quadraticCurveTo(right - (right - left) * 0.9, roof + (sill - roof) * 0.15, right - (right - left) * 0.95, roof + (sill - roof) * 0.3);
+  // Rear bumper down
+  ctx.quadraticCurveTo(right - (right - left) * 0.98, sill - radius * 0.1, right - (right - left) * 0.98, sill);
+  // Bottom (sill line) back to front
+  ctx.lineTo(left + (right - left) * 0.05, sill);
+  // Front bumper down
+  ctx.quadraticCurveTo(left + (right - left) * 0.02, sill + radius * 0.15, left + (right - left) * 0.03, sill + radius * 0.2);
+  // Front lower curve
+  ctx.quadraticCurveTo(left + (right - left) * 0.05, sill + radius * 0.25, left + (right - left) * 0.1, sill + radius * 0.1);
+  // Front fender up
+  ctx.quadraticCurveTo(left + (right - left) * 0.15, sill - radius * 0.3, left + (right - left) * 0.2, sill - radius * 0.4);
+  // Front fender to hood
+  ctx.quadraticCurveTo(left + (right - left) * 0.3, sill - radius * 0.5, left + (right - left) * 0.4, sill - radius * 0.45);
+  // Close path
+  ctx.closePath();
+
+  // Fill body with red gradient
+  const bodyGrad = ctx.createLinearGradient(left, roof, right, sill);
+  bodyGrad.addColorStop(0, '#cc2222');
+  bodyGrad.addColorStop(0.5, '#ee3333');
+  bodyGrad.addColorStop(1, '#aa1a1a');
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  // Body outline
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // --- Windows ---
+  // Windshield and side window
+  ctx.save();
+  // Side window
+  ctx.beginPath();
+  ctx.moveTo(right - (right - left) * 0.5, roof + (sill - roof) * 0.1);
+  ctx.quadraticCurveTo(right - (right - left) * 0.6, roof + (sill - roof) * 0.05, right - (right - left) * 0.7, roof + (sill - roof) * 0.15);
+  ctx.quadraticCurveTo(right - (right - left) * 0.75, sill - radius * 0.3, right - (right - left) * 0.7, sill - radius * 0.35);
+  ctx.lineTo(right - (right - left) * 0.55, sill - radius * 0.35);
+  ctx.quadraticCurveTo(right - (right - left) * 0.55, roof + (sill - roof) * 0.15, right - (right - left) * 0.5, roof + (sill - roof) * 0.1);
+  ctx.closePath();
+  const winGrad = ctx.createLinearGradient(0, roof, 0, sill);
+  winGrad.addColorStop(0, 'rgba(180,200,220,0.8)');
+  winGrad.addColorStop(1, 'rgba(100,120,150,0.6)');
+  ctx.fillStyle = winGrad;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Windshield
+  ctx.beginPath();
+  ctx.moveTo(right - (right - left) * 0.45, roof + (sill - roof) * 0.05);
+  ctx.quadraticCurveTo(right - (right - left) * 0.35, roof + (sill - roof) * 0.02, right - (right - left) * 0.3, roof + (sill - roof) * 0.1);
+  ctx.quadraticCurveTo(right - (right - left) * 0.3, sill - radius * 0.3, right - (right - left) * 0.35, sill - radius * 0.35);
+  ctx.lineTo(right - (right - left) * 0.45, sill - radius * 0.35);
+  ctx.quadraticCurveTo(right - (right - left) * 0.45, roof + (sill - roof) * 0.1, right - (right - left) * 0.45, roof + (sill - roof) * 0.05);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(160,180,200,0.7)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+  ctx.stroke();
+  ctx.restore();
+
+  // --- Headlights ---
+  ctx.save();
+  // Front headlight (right side, nose)
+  const hlX = right - (right - left) * 0.03;
+  const hlY = sill - radius * 0.3;
+  ctx.beginPath();
+  ctx.ellipse(hlX, hlY, radius * 0.18, radius * 0.1, -0.3, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff8e0';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // Glow
+  ctx.beginPath();
+  ctx.ellipse(hlX, hlY, radius * 0.25, radius * 0.15, -0.3, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,240,180,0.15)';
+  ctx.fill();
+  ctx.restore();
+
+  // --- Taillights ---
+  ctx.save();
+  const tlX = left + (right - left) * 0.05;
+  const tlY = sill - radius * 0.25;
+  ctx.beginPath();
+  ctx.ellipse(tlX, tlY, radius * 0.12, radius * 0.08, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff4444';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  // --- Body details: door line, side vents, reflections ---
+  ctx.save();
+  // Door line
+  const doorX = right - (right - left) * 0.55;
+  ctx.beginPath();
+  ctx.moveTo(doorX, roof + (sill - roof) * 0.15);
+  ctx.lineTo(doorX, sill);
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Side vent (front fender)
+  const ventX = left + (right - left) * 0.3;
+  const ventY = sill - radius * 0.25;
+  ctx.beginPath();
+  ctx.moveTo(ventX, ventY);
+  ctx.lineTo(ventX + radius * 0.2, ventY + radius * 0.1);
+  ctx.lineTo(ventX + radius * 0.15, ventY + radius * 0.2);
+  ctx.lineTo(ventX, ventY + radius * 0.15);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.fill();
+
+  // Soft sky reflection on body (top highlight)
+  const reflGrad = ctx.createLinearGradient(0, roof, 0, sill);
+  reflGrad.addColorStop(0, 'rgba(255,255,255,0.15)');
+  reflGrad.addColorStop(0.3, 'rgba(255,255,255,0.05)');
+  reflGrad.addColorStop(1, 'rgba(0,0,0,0.05)');
+  ctx.beginPath();
+  ctx.moveTo(right, sill);
+  ctx.quadraticCurveTo(right + radius * 0.3, sill - radius * 0.2, right + radius * 0.1, roof + (sill - roof) * 0.35);
+  ctx.quadraticCurveTo(right - (right - left) * 0.25, roof + (sill - roof) * 0.25, right - (right - left) * 0.45, roof);
+  ctx.quadraticCurveTo(right - (right - left) * 0.65, roof - (sill - roof) * 0.08, right - (right - left) * 0.8, roof + (sill - roof) * 0.05);
+  ctx.quadraticCurveTo(right - (right - left) * 0.9, roof + (sill - roof) * 0.15, right - (right - left) * 0.95, roof + (sill - roof) * 0.3);
+  ctx.quadraticCurveTo(right - (right - left) * 0.98, sill - radius * 0.1, right - (right - left) * 0.98, sill);
+  ctx.lineTo(left + (right - left) * 0.05, sill);
+  ctx.quadraticCurveTo(left + (right - left) * 0.02, sill + radius * 0.1, left + (right - left) * 0.03, sill + radius * 0.2);
+  ctx.quadraticCurveTo(left + (right - left) * 0.05, sill + radius * 0.25, left + (right - left) * 0.1, sill + radius * 0.1);
+  ctx.quadraticCurveTo(left + (right - left) * 0.15, sill - radius * 0.3, left + (right - left) * 0.2, sill - radius * 0.4);
+  ctx.quadraticCurveTo(left + (right - left) * 0.3, sill - radius * 0.5, left + (right - left) * 0.4, sill - radius * 0.45);
+  ctx.closePath();
+  ctx.fillStyle = reflGrad;
+  ctx.fill();
+
+  // Side mirror
+  const mirrorX = right - (right - left) * 0.5;
+  const mirrorY = roof + (sill - roof) * 0.2;
+  ctx.beginPath();
+  ctx.ellipse(mirrorX, mirrorY, radius * 0.1, radius * 0.07, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#cc2222';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.restore();
+
+  ctx.restore(); // end bodyOffset translate
+}
+const geometry = {"horizon": 0.46, "contact": 0.81};
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+const counts = Object.create(null);
+window.canvasScene = { counts, elapsed: 0 };
+let start, scene, ratio;
+function render(layer = "combined") {
+    if (!scene) return false;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,scene.w,scene.h);
+    for (const key of ["tree","pole","grass","bush"]) counts[key] = 0;
+    if (layer !== "vehicle") { ctx.save(); drawWorld(ctx,scene); ctx.restore(); }
+    if (layer !== "world") { ctx.save(); drawVehicle(ctx,scene); ctx.restore(); }
+    return true;
+}
+window.canvasScene.drawLayer = render;
+function frame(now) {
+    start ??= now;
+    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
+        canvas.width = Math.round(w*dpr);
+        canvas.height = Math.round(h*dpr);
+    }
+    const t = (now-start)/1000;
+    window.canvasScene.elapsed = t;
+    const roadY = h * geometry.contact;
+    const radius = Math.min(w * .052, h * .055);
+    const car = Object.freeze({
+        leftWheelX: w/2 - 2.55*radius, rightWheelX: w/2 + 2.55*radius,
+        wheelY: roadY-radius, radius, left: w/2-3.8*radius, right: w/2+3.8*radius,
+        roof: roadY-3.35*radius, sill: roadY-1.25*radius
+    });
+    scene = Object.freeze({ w, h, t, distance:t*190, roadY, car,
+        roadTop:roadY-h*.085, roadBottom:roadY+h*.055, horizon:h*geometry.horizon,
+        mark(kind) { if (Object.hasOwn(counts, kind)) counts[kind]++; }
+    });
+    ratio = dpr;
+    render();
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script></html>
