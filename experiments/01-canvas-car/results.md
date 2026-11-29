@@ -1,6 +1,6 @@
 # Experiment record
 
-29 November 2026. Two RTX 3060 12 GiB cards. Times are wall time from the first user turn unless specified. The Canvas input was the [original prompt](prompt.txt). Reference images differed between some historical runs and are excluded from this package.
+29 November 2026. Two RTX 3060 12 GiB cards. Times are wall time from the first user turn unless specified. The Canvas input was the [original prompt](prompt.md). Reference images differed between some historical runs and are excluded from this package.
 
 [Machine-readable timing table](timings.csv). Empty fields indicate measurements that were not recorded.
 

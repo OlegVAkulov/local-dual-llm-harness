@@ -1,6 +1,6 @@
 # Canvas car experiment · 2026-11-29
 
-- [Original Russian prompt](prompt.txt) and [configuration](configuration.json).
+- [Original Russian prompt](prompt.md) and [configuration](configuration.json).
 - [Results and errors](results.md), [timings](timings.csv), and [artifact hashes](artifact-sha256.txt).
 - [Human-preferred result in the original peer-review run](car.html) and [desktop frame](screenshots/peer-review-desktop.png).
 - [SQ-20](variants/sq20.html) and [Q8](variants/q8.html) single-model controls.

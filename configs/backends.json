@@ -7,6 +7,12 @@
       "id": "inkling-fast", "gpu": 0, "url": "http://127.0.0.1:8080",
       "model": "Inkling 2 Mini Uncensored Fast",
       "engine_revision": "5adc10d0f7b57a4b6ad77e56b4b55a00c0495dd2",
+      "server_from": "INKLING_SERVER",
+      "weights_filename": "Inkling-2-Mini-Uncensored-fast.gguf",
+      "projector_filename": "mmproj-Inkling-2-Mini-Q8_0.gguf",
+      "weights_source": {"repo":"nahcmon/Inkling-2-Mini-Uncensored-fast-GGUF","revision":"f4a468f369b501ee7f5c78d39b683b37ca30f7fa","sha256":"43147915ae5c501ebed9431a67ee79a6197cc17b0cdc46b3d272ffa77ba30860"},
+      "projector_source": {"repo":"nahcmon/Inkling-2-Mini-Uncensored-fast-GGUF","revision":"f4a468f369b501ee7f5c78d39b683b37ca30f7fa","sha256":"3a2d580612580c078e71a470f628c046d544697b0c96e65cab1da75cb4706779"},
+      "engine_patch": "patches/inkling-graph-reserve.patch",
       "flags": ["--port", "8080", "--alias", "inkling-fast", "--ubatch-size", "512"],
       "weights_from": "INKLING_WEIGHTS", "projector_from": "INKLING_PROJECTOR"
     },
@@ -14,6 +20,11 @@
       "id": "bonsai-27b", "gpu": 1, "url": "http://127.0.0.1:8081",
       "model": "Ternary Bonsai 2.5 27B Uncensored PTQ1_0 MTP",
       "engine_revision": "PrismML llama.cpp b12232 f702476",
+      "server_from": "BONSAI_SERVER",
+      "weights_filename": "Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0-mtp.gguf",
+      "projector_filename": "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
+      "weights_source": {"repo":"kelsey1337/Ternary-Bonsai-2.5-27B-Uncensored-MTP-GGUF","revision":"ad67f3e0770aefcdac514848ee3595d7edcdf7ad","sha256":"29331c5477242fad9f667cc428bcf18ab22f304ba6b02684bf9a37ae935e8e9c"},
+      "projector_source": {"repo":"prism-ml/Ternary-Bonsai-2.5-27B-GGUF","revision":"28a7093cc25bc151cc2b284c5570f12ce343fdcf","sha256":"6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903"},
       "flags": ["--port", "8081", "--alias", "bonsai-27b", "--ubatch-size", "256"],
       "weights_from": "BONSAI_WEIGHTS", "projector_from": "BONSAI_PROJECTOR"
     }

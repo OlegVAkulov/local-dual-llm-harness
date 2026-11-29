@@ -6,7 +6,7 @@
 
 Могут ли две бюджетные видеокарты с независимыми локальными моделями совместно выдавать более качественный результат, чем одна большая модель?
 
-The project tests that question with open prompts, comparable inputs, real artifacts, and documented failures.
+The project tests that question with open prompts, comparable inputs, real artifacts, and documented failures. Its focus is **joint execution**: two local models take distinct pieces of a real task, cross-review their work, and use tool evidence to verify the result. Discussion and voting alone cannot show that both models contributed to a working artifact.
 
 Run two local OpenAI-compatible model servers behind one endpoint. The gateway asks both models to propose a division of work, runs their assigned work concurrently, and collects cross-reviews. It can ask both models to examine real tool output, files, and images. One model integrates the evidence and uses the client’s existing tool interface.
 
@@ -42,15 +42,18 @@ The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [hard
 
 ## Experiments
 
-- [Complete Canvas experiment](experiments/2026-11-29-canvas-car/README.md).
+- [01 · Canvas car](experiments/01-canvas-car/README.md). Published prompt, HTML, frames, timings, and failures from real runs.
+- [02 · Financial reconciliation](experiments/02-financial-reconciliation/prompt.md). Published benchmark prompt with example CSV data. A measured run and its outputs are pending. The benchmark requires a multi-file Python deliverable, an independent calculation, and reproducible tests.
 - [Architecture](docs/architecture.md) and [experiment method](docs/methodology.md).
-- [Measured timings, failures, and fixes](experiments/2026-11-29-canvas-car/results.md).
+- [Measured timings, failures, and fixes](experiments/01-canvas-car/results.md).
 
-![Desktop frame of the peer-review result](experiments/2026-11-29-canvas-car/screenshots/peer-review-desktop.png)
+![Desktop frame of the peer-review result](experiments/01-canvas-car/screenshots/peer-review-desktop.png)
 
-Open the HTML files locally. They contain their own Canvas code and request no external assets. The example captures a real application workflow, with one small informal task outside Canvas validating general synthesis in the local development build. Universal quality across task types still requires a controlled benchmark.
+Open the HTML files locally. They contain their own Canvas code and request no external assets. The published gateway exposes the original design, where one model integrates both responses. The newer deterministic single-file assembly is being tested on the lab server. Neither those trials nor joint multi-file execution have published acceptance results yet.
 
 ```bash
 python3 -B -m unittest discover -s tests -v
 python3 -B scripts/verify_experiment.py
 ```
+
+Reproductions, failure cases, and improvements are welcome via issues or pull requests. Include the backend revisions, effective flags, GPU settings, verification outcome, and whether both contributions reached the final artifact.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Numbered the experiment directories and published the financial reconciliation prompt ahead of its first measured run.
+- Added a local backend launcher driven by the reference configuration and the Inkling graph-reserve patch used in later lab runs.
+
 ## 0.1.0 draft
 
 - Released the portable universal gateway and its protocol tests.
