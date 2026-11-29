@@ -11,3 +11,15 @@ local-llm multi-agent llm-ensemble collective-intelligence multi-gpu llama-cpp i
 ```
 
 The release contains the portable gateway, setup and test method, original prompt, measured timings, generated HTML and viewport-only screenshots. The results record both successes and known failures. Reference photos, model weights, raw chat histories, credentials, private machine paths, and internal host addresses are excluded.
+
+## Publish an update
+
+The publishing command is intended for maintainers using this repository's release branch. Stage only the source, notes, or experiment artifacts that have been reviewed for publication. Inspect images visually before staging them. The command checks the staged content and runs tests, artifact hash checks, and backend previews from that exact snapshot. It then commits, pushes to the release branch, and verifies the remote commit. It can also validate without publishing.
+
+```bash
+git add -- docs/architecture.md
+python3 scripts/publish.py --check
+python3 scripts/publish.py --message "Document the verified design change"
+```
+
+If a commit was created but the push failed, use `python3 scripts/publish.py --resume` with a clean index. The command resumes a single commit on top of the remote branch and uses a regular Git push.
