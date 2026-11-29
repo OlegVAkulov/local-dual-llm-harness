@@ -1,6 +1,6 @@
 import unittest
 
-from orchestrator.artifact_patch import apply_local_patch, digest, format_diagnostic
+from orchestrator.artifact_patch import apply_local_patch, digest, extract_fenced_html, format_diagnostic
 
 
 class ArtifactPatchTests(unittest.TestCase):
@@ -24,3 +24,12 @@ class ArtifactPatchTests(unittest.TestCase):
         self.assertIsNotNone(format_diagnostic("example.html", "Copied brief\n" + html))
         self.assertIsNotNone(format_diagnostic("example.html", html + html))
         self.assertIsNone(format_diagnostic("example.txt", "Ordinary text"))
+
+    def test_extracts_a_single_complete_html_block_without_copying_surrounding_prose(self):
+        html = "<!doctype html>\r\n<html><body>Candidate</body></html>\r\n"
+        response = "Here is the checked file.\r\n```html\r\n" + html + "```\r\nFinal notes."
+        self.assertEqual(extract_fenced_html("example.html", response), html)
+        self.assertIsNone(extract_fenced_html("example.md", response))
+        self.assertIsNone(extract_fenced_html("example.html", response + "\n" + response))
+        self.assertIsNone(extract_fenced_html("example.html", response + "\n" + html))
+        self.assertIsNone(extract_fenced_html("example.html", response.replace("</html>", "")))

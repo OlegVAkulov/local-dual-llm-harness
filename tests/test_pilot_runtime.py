@@ -5,6 +5,7 @@ import unittest
 
 from orchestrator.pilot_runtime import (
     PilotRuntime, SESSION_HEADER, TURN_HEADER, observed_digest, plan_verifier, required_evidence,
+    valid_pilot_layout,
 )
 
 
@@ -64,6 +65,17 @@ class PilotRuntimeTests(unittest.TestCase):
         self.assertIsNone(plan_verifier({"name": "verify", "arguments": {"typo": True}}, tools, defaults))
         self.assertIsNone(plan_verifier({"name": "unavailable"}, tools, defaults))
         self.assertIsNone(plan_verifier(None, {**tools, "other": staged}, defaults))
+
+    def test_hybrid_plan_and_slots_inside_comments_are_rejected_before_implementation(self):
+        slots = ("[[PART_1]]", "[[PART_2]]")
+        hybrid = {"template": "<script>/* [[PART_1]] */ /* [[PART_2]] */</script>"}
+        self.assertFalse(valid_pilot_layout(hybrid, slots))
+        self.assertFalse(valid_pilot_layout(dict(hybrid, mode="solver-verifier"), slots))
+        commented = "<script>\n/*\n[[PART_1]]\n*/\n[[PART_2]]\n</script>"
+        self.assertFalse(valid_pilot_layout({"mode": "parallel", "template": commented}, slots))
+        self.assertTrue(valid_pilot_layout({"mode": "solver-verifier", "writer": 0}, slots))
+        executable = "<script>\n[[PART_1]]\n[[PART_2]]\n</script>"
+        self.assertTrue(valid_pilot_layout({"mode": "parallel", "template": executable}, slots))
 
     def test_missing_or_foreign_receipt_does_not_prove_a_free_path(self):
         self.assertEqual(observed_digest({"status": "ok", "path": "final.txt", "sha256": None},

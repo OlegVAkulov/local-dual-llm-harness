@@ -112,6 +112,19 @@ def plan_verifier(proposed, tools, defaults):
     return select(proposed["name"], proposed.get("arguments", {}))
 
 
+def valid_pilot_layout(plan, slots):
+    """Disallow ambiguous mode and inert insertion points before pursuing the plan."""
+    if plan.get("format") == "files":
+        return False
+    if plan.get("mode") == "solver-verifier":
+        return "template" not in plan
+    template = plan.get("template")
+    if plan.get("mode") != "parallel" or not isinstance(template, str):
+        return False
+    executable = re.sub(r"/\*.*?\*/|<!--.*?-->", "", template, flags=re.S)
+    return all(re.search(rf"(?m)^[ \t]*{re.escape(slot)}[ \t]*\r?$", executable) for slot in slots)
+
+
 def required_evidence(verifier, report, *, required_stages=(), temporal_stages=(), default_times=()):
     """Verify that an exact report includes every explicitly requested temporal observation."""
     if report.get("status") != "pass":
