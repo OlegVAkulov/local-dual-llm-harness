@@ -84,8 +84,9 @@ class PilotRuntime:
         path = f"/drafts/{run_id}"
         return self.preview_origin + path + (f"/{digest}" if digest else "")
 
-    def archive_message(self, run_id, digest):
-        return f"[Открыть черновик]({self.preview(run_id, digest)}) · [Все версии]({self.preview(run_id)})"
+    def archive_message(self, run_id, digest, *, delivered=False):
+        label = "Открыть записанную версию" if delivered else "Открыть черновик"
+        return f"[{label}]({self.preview(run_id, digest)}) · [Все версии]({self.preview(run_id)})"
 
 
 def plan_verifier(proposed, tools, defaults):

@@ -1,5 +1,70 @@
 """Turn independent review observations and tool results into repair evidence."""
 
+import re
+
+
+QUALITY_ROLE = (
+    "Review result quality independently after the technical verifier. Check each approved requirement "
+    "against the supplied observations. Give exactly one line per requirement, in order. "
+    "Use Q1 PASS F1,F2: concrete visible or measured observations. "
+    "Use Q1 FIX F2: actual defect, where it appears, and a localized correction. "
+    "Use Q1 UNPROVEN: evidence still needed. Use E labels for actual tool results. "
+    "For a series criterion, a PASS must cite at least two observations and every supplied frame when frames are present. "
+    "Name the relevant object, behavior or value and what is actually observed. "
+    "Check completeness, quality and persistence, including required details that are invisible or absent. "
+    "Do not treat rendering, overall appearance, source intent, or the technical PASS as proof of a separate "
+    "requirement. Report missing evidence honestly. No headers, Markdown, or extra lines."
+)
+
+_QUALITY_LINE = re.compile(r"Q(\d+) (PASS|FIX|UNPROVEN)(?: ([EF]\d+(?:,[EF]\d+)*))?:\s*(\S.*)")
+
+
+def valid_quality_criteria(criteria):
+    if not isinstance(criteria, list) or not criteria:
+        return False
+    requirements = set()
+    for criterion in criteria:
+        if not isinstance(criterion, dict) or criterion.get("evidence") not in ("point", "series"):
+            return False
+        requirement = criterion.get("requirement")
+        if not isinstance(requirement, str) or not requirement.strip() or len(requirement.splitlines()) != 1:
+            return False
+        normalized = requirement.strip().casefold()
+        if normalized in requirements:
+            return False
+        requirements.add(normalized)
+    return True
+
+
+def quality_verdict(text, criteria, frame_count, tool_count):
+    """Check complete, explicitly cited review of the approved quality criteria."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) != len(criteria):
+        return {}
+    frame_ids = {f"F{number}" for number in range(1, frame_count + 1)}
+    valid_ids = frame_ids | {f"E{number}" for number in range(1, tool_count + 1)}
+    checks = []
+    for number, (line, criterion) in enumerate(zip(lines, criteria), 1):
+        match = _QUALITY_LINE.fullmatch(line)
+        if not match or int(match[1]) != number:
+            return {}
+        _, outcome, raw_ids, detail = match.groups()
+        ids = raw_ids.split(",") if raw_ids else []
+        if len(ids) != len(set(ids)) or set(ids) - valid_ids or (outcome in ("PASS", "FIX") and not ids):
+            return {}
+        if outcome == "PASS" and criterion["evidence"] == "series":
+            if len(ids) < 2 or not frame_ids <= set(ids):
+                return {}
+        checks.append({"criterion":criterion["requirement"], "outcome":outcome,
+                       "observations":ids, "detail":detail})
+    defect = next((check for check in checks if check["outcome"] == "FIX"), None)
+    if defect:
+        return {"fix":True, "checks":checks, "evidence":(
+                    defect["criterion"] + " [" + ",".join(defect["observations"]) + "] " + defect["detail"]),
+                "frames":[int(label[1:]) for label in defect["observations"] if label.startswith("F")]}
+    return {"fix":None if any(check["outcome"] == "UNPROVEN" for check in checks) else False,
+            "checks":checks}
+
 
 CORROBORATION_ROLE = (
     "Verify the supplied finding against the actual evidence for this exact artifact. "
@@ -12,7 +77,8 @@ CORROBORATION_ROLE = (
 
 def review_claims(verdicts):
     """Preserve the reviewer and observation so a claim can be checked independently."""
-    return {model: {"description": answer["evidence"], "observation": answer.get("observation")}
+    return {model: {"description": answer["evidence"], "observation": answer.get("observation"),
+                    "frames":answer.get("frames")}
             for model, answer in verdicts.items() if answer.get("fix") is True
             and isinstance(answer.get("evidence"), str) and answer["evidence"].strip()}
 
