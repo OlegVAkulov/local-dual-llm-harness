@@ -88,6 +88,30 @@ class PilotRuntime:
         return f"[Открыть черновик]({self.preview(run_id, digest)}) · [Все версии]({self.preview(run_id)})"
 
 
+def plan_verifier(proposed, tools, defaults):
+    """Bind a concrete staged verifier and its options before independent approval."""
+    bound_fields = {"staged_content", "expected_sha256"}
+
+    def select(name, options):
+        schema = tools.get(name, {}).get("parameters", {})
+        properties = schema.get("properties", {})
+        if not bound_fields <= properties.keys() or not isinstance(options, dict):
+            return None
+        arguments = {**defaults.get(name, {}), **options}
+        for excluded in bound_fields | {"rollback_sha256"}:
+            arguments.pop(excluded, None)
+        if arguments.keys() - properties.keys() or set(schema.get("required", [])) - arguments.keys() - bound_fields:
+            return None
+        return {"name": name, "arguments": arguments}
+
+    if proposed is None:
+        choices = [selection for name in tools if (selection := select(name, {}))]
+        return choices[0] if len(choices) == 1 else None
+    if not isinstance(proposed, dict) or not isinstance(proposed.get("name"), str):
+        return None
+    return select(proposed["name"], proposed.get("arguments", {}))
+
+
 def required_evidence(verifier, report, *, required_stages=(), temporal_stages=(), default_times=()):
     """Verify that an exact report includes every explicitly requested temporal observation."""
     if report.get("status") != "pass":

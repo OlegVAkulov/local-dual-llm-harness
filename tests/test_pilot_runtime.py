@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from orchestrator.pilot_runtime import (
-    PilotRuntime, SESSION_HEADER, TURN_HEADER, observed_digest, required_evidence,
+    PilotRuntime, SESSION_HEADER, TURN_HEADER, observed_digest, plan_verifier, required_evidence,
 )
 
 
@@ -51,6 +51,19 @@ class PilotRuntimeTests(unittest.TestCase):
         verifier = {"name": "mcp__ledger__verify_totals", "arguments": {"currency": "EUR"}}
         self.assertTrue(required_evidence(verifier, {"status": "pass"}))
         self.assertFalse(required_evidence(verifier, {"status": "fail"}))
+
+    def test_plan_binds_only_an_exact_unambiguous_verifier(self):
+        staged = {"parameters": {"properties": {key: {} for key in (
+            "staged_content", "expected_sha256", "timeline_seconds")}}}
+        defaults = {"verify": {"timeline_seconds": [0, 2]}}
+        tools = {"verify": staged, "run_existing_file": {"parameters": {"properties": {"path": {}}}}}
+        expected = {"name": "verify", "arguments": {"timeline_seconds": [0, 2]}}
+        self.assertEqual(plan_verifier(None, tools, defaults), expected)
+        self.assertEqual(plan_verifier({"name": "verify", "arguments": {"expected_sha256": "placeholder"}},
+                                       tools, defaults), expected)
+        self.assertIsNone(plan_verifier({"name": "verify", "arguments": {"typo": True}}, tools, defaults))
+        self.assertIsNone(plan_verifier({"name": "unavailable"}, tools, defaults))
+        self.assertIsNone(plan_verifier(None, {**tools, "other": staged}, defaults))
 
     def test_missing_or_foreign_receipt_does_not_prove_a_free_path(self):
         self.assertEqual(observed_digest({"status": "ok", "path": "final.txt", "sha256": None},
