@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Documented the two quality gates, task-dependent roles, persisted run state, and evidence-based repair and stop conditions.
+- Specified version-bound approvals, their invalidation rules, independent reviews, and the three collaboration modes selected at planning time.
 
 - Numbered the experiment directories and published the financial reconciliation prompt ahead of its first measured run.
 - Added a local backend launcher driven by the reference configuration and the Inkling graph-reserve patch used in later lab runs.

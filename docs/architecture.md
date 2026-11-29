@@ -32,7 +32,15 @@ flowchart TD
 
 Record the expected result, acceptance checks, required inputs, and the shared interfaces. One model proposes a plan and the other independently tests its feasibility. The plan gate requires a valid scope, explicit dependencies, and a way to integrate and verify the result. A corrected plan is reviewed again before it changes active assignments.
 
-Choose roles for the task. Parallel implementation fits work with independent parts. Independent candidates fit tasks where separate solutions can be evaluated on the same evidence. Implementation plus independent verification fits indivisible edits. The verifier can prepare checks concurrently when its inputs already exist. The orchestrator schedules dependencies and records useful output from each model.
+Choose the collaboration mode and roles during planning. The selection becomes part of the approved plan and follows the task, available tools, and dependencies.
+
+| Mode | Model A | Model B |
+| --- | --- | --- |
+| Parallel Execution | Implements one independently actionable unit | Implements a complementary unit |
+| Independent Solutions | Produces a complete candidate | Produces a separate candidate from the same input baseline |
+| Solver–Verifier | Implements the result | Independently prepares or runs checks, as inputs become available |
+
+The orchestrator schedules dependencies and records useful output from each model. Either model can fill any role.
 
 ## Implementation and acceptance loop
 
@@ -42,9 +50,31 @@ Use reproducible evidence. Visual work can use browser reports and frames at dif
 
 Check the assembled candidate in a staging location before writing or replacing the user-facing artifact. For code, run the available parser or compiler and check the requested entry point. For visual tasks, verify that a frame renders and changes when the task requires animation. If a check fails, give the affected author the exact diagnostic and the current revision. A failed staging check must leave any previously accepted revision available.
 
+## Quality gate rules
+
+| Rule | Required behavior |
+| --- | --- |
+| Versioned Approval | Bind each approval to a hash of the exact plan or artifact manifest. Record the verifier, criteria, and evidence with that hash. |
+| Approval Invalidation | A material change to the scope, interfaces, dependencies, or acceptance criteria requires plan approval again. A changed artifact requires fresh applicable evidence for the new hash. Preserve earlier evidence as history. |
+| Evidence-Based Gates | Apply explicit criteria to reproducible tool evidence or checkable sources. Model agreement can guide a repair, but cannot substitute for a required check. |
+| Independent Review | Give each reviewer the same task, relevant candidate, and evidence. Collect their own observations before sharing another review or proposed verdict. |
+| Best Candidate Preservation | Keep the last accepted artifact separately from new candidates. Preserve the best available diagnostic candidate when no version passed. |
+| Adaptive Iterations | Continue while a defect has a testable correction and there is budget. Change approach when work stalls or revisit the plan when its assumptions fail. |
+
 ## Persistent state and stop conditions
 
 The target is a persistent state machine with a run ID, the active plan and its approval, assignments, dependencies, revisions and hashes, verification evidence, iteration history, remaining budget, and a reason for each transition. A retry can reuse durable work. Recovery should preserve confirmed tool results and avoid duplicate writes.
+
+```text
+NEW → PLANNING → PLAN_REVIEW → PLAN_APPROVED → EXECUTING
+    → INTEGRATING → VERIFYING → ACCEPTED → DELIVERED
+
+PLAN_REVIEW → PLAN_REPAIR → PLAN_REVIEW
+VERIFYING → REPAIRING → INTEGRATING
+EXECUTING | INTEGRATING | VERIFYING | REPAIRING → REPLANNING → PLANNING
+```
+
+The orchestrator validates and persists transitions. Models submit plans, contributions, and findings. They do not move the run across a gate directly. In `WAITING_FOR_USER` the run keeps its checkpoint and the question needed to resume. In `RECOVERING` it checks which steps and tool actions actually finished before resuming from a valid state. `BUDGET_EXHAUSTED`, `FAILED`, and `CANCELLED` preserve diagnostics and the last usable candidate without marking it accepted.
 
 | Condition | Transition |
 | --- | --- |
