@@ -56,6 +56,8 @@ The target is a persistent state machine with a run ID, the active plan and its 
 
 Pass count depends on evidence and the configured time, token, or cost budget. Track improvement through concrete checks and keep the best verified revision available when a later candidate regresses.
 
+Track progress per defect and per contribution. A byte-identical result leaves that defect unresolved and should stop identical full-fragment retries. If a local check still fails, switch to a targeted patch, reconsider the interface, or change the assignment. Set a budget for each repair, keep completed work available, and run local checks as soon as their inputs are ready. A long-running repair should delay only the checks that depend on it.
+
 ## Implementation status
 
 The portable gateway implements parallel work and reviews with a final writer. The lab assembly route adds approved plans, deterministic assembly, manifests with authors and hashes, and bounded repair rounds. Dynamic role assignment across planning stages, automatic replanning, full recovery from a checkpoint, and progress-based iteration within a run budget remain target features. See the [experiment methodology](methodology.md).
