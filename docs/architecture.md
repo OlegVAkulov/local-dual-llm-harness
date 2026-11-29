@@ -1,25 +1,61 @@
-# Architecture and experiment method
+# Iterative Dual-LLM Collaboration with Quality Gates
 
-The single chat and its client retain the work history and execute local tools. The gateway runs two local models concurrently when there is independent work. It receives the actual tool results from the same chat, and uses them to run a new review rather than deciding from model claims alone. One writer integrates changes to a shared file.
+Two local models collaborate through a single chat. The orchestrator manages work, verification, and recovery. The client supplies the conversation and executes its tools. The design applies to a visual artifact, a multi-file reconciliation tool, or another task with verifiable outputs.
 
 ```mermaid
 flowchart TD
-    A[User request and chat context] --> B[Shared brief and available evidence]
-    B --> C[Worker A proposes and executes a part]
-    B --> D[Worker B proposes and executes a part]
-    C --> E[Cross-review and integration]
-    D --> E
-    E --> F[Client runs relevant checks]
-    F --> G[Both models review the actual evidence]
-    G --> H{Acceptance criteria met?}
-    H -->|Yes| I[One reply and artifact]
-    H -->|Repair or blocker| E
+    U[Task and available evidence] --> P
+    subgraph Planning[Planning loop]
+        P[Develop plan and propose a split] --> R[Independent plan review]
+        R --> G{Plan gate}
+        G -->|Repairable objection| P
+    end
+    G -->|Approved| D[Assign work and dependencies]
+    D --> A[Execute unit A]
+    D --> B[Execute unit B]
+    subgraph Acceptance[Implementation and acceptance loop]
+        A --> I[Integrate contributions]
+        B --> I
+        I --> V[Cross-review and tool verification]
+        V --> Q{Quality gate}
+        Q -->|Concrete defect| X[Repair the affected contribution]
+        X --> I
+    end
+    Q -->|Plan invalidated| P
+    Q -->|Accepted| O[Deliver the verified version]
+    Q -->|No progress or budget exhausted| S[Preserve the best candidate and report limits]
+    G -->|Input or decision required| H[Ask the user and preserve state]
+    Q -->|Input or decision required| H
 ```
 
-The gateway bounds review dispatch per turn, shares a compact digest derived from that chat, and records durations for each backend request. Repair and checking happen through the client’s usual tool loop. The generic runtime has no built-in benchmark prompt, artifact filename, scene geometry, or per-task grading rules. The benchmark evaluator’s rubric is separate from the system prompt.
+## Planning loop
 
-For a fair comparison, freeze the prompt, reference set, context, reasoning budget, available tools and acceptance rubric. Run the single-model and two-model systems against the same inputs. Record first artifact, first passing check, user-visible completion, technical and qualitative defects, and the total and per-phase overlap. Include failed attempts, retries, and externally assisted variants. Repeat on unfamiliar tasks of multiple kinds before making a general performance claim.
+Record the expected result, acceptance checks, required inputs, and the shared interfaces. One model proposes a plan and the other independently tests its feasibility. The plan gate requires a valid scope, explicit dependencies, and a way to integrate and verify the result. A corrected plan is reviewed again before it changes active assignments.
 
-For follow-up questions, verify that both workers receive the prior artifact and a meaningful task. Measure whether they complete useful independent work after the client reads files or returns verification evidence. A second active GPU is useful evidence of overlap, while request logs and artifacts show what each model produced.
+Choose roles for the task. Parallel implementation fits work with independent parts. Independent candidates fit tasks where separate solutions can be evaluated on the same evidence. Implementation plus independent verification fits indivisible edits. The verifier can prepare checks concurrently when its inputs already exist. The orchestrator schedules dependencies and records useful output from each model.
 
-Related designs include [Magentic-One's task and progress ledgers](https://arxiv.org/abs/2411.04468), [parallel joins and message filtering in AutoGen GraphFlow](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/graph-flow.html), and [Anthropic's separation of generation, evaluation and artifact handoff](https://www.anthropic.com/research/harness-design-long-running-apps).
+## Implementation and acceptance loop
+
+Combine compatible contributions, preserve the exact candidate and its authorship, and examine the integrated result. Cross-review can also catch local defects before assembly. For each repair, record the defect, the changed contribution, the affected acceptance checks, and the results from rerunning them against the new version.
+
+Use reproducible evidence. Visual work can use browser reports and frames at different times and viewports. Financial reconciliation can use deterministic tests, independent totals by currency, and traceability to source rows. Agreement between models adds review evidence. Passing the quality gate requires the applicable checks for the exact delivered version.
+
+## Persistent state and stop conditions
+
+The target is a persistent state machine with a run ID, the active plan and its approval, assignments, dependencies, revisions and hashes, verification evidence, iteration history, remaining budget, and a reason for each transition. A retry can reuse durable work. Recovery should preserve confirmed tool results and avoid duplicate writes.
+
+| Condition | Transition |
+| --- | --- |
+| Required checks pass | Deliver the verified revision. |
+| An actionable defect has a testable correction | Repair the affected contribution and recheck. |
+| Evidence invalidates the plan or shared interface | Preserve the best candidate and return to planning. |
+| Work repeats a previous version, quality stops improving, or the budget is exhausted | Preserve the best candidate and report outstanding checks. |
+| A material decision requires the user | Save a checkpoint and ask a targeted question. |
+
+Pass count depends on evidence and the configured time, token, or cost budget. Track improvement through concrete checks and keep the best verified revision available when a later candidate regresses.
+
+## Implementation status
+
+The portable gateway implements parallel work and reviews with a final writer. The lab assembly route adds approved plans, deterministic assembly, manifests with authors and hashes, and bounded repair rounds. Dynamic role assignment across planning stages, automatic replanning, full recovery from a checkpoint, and progress-based iteration within a run budget remain target features. See the [experiment methodology](methodology.md).
+
+Related work includes [Magentic-One's task and progress ledgers](https://arxiv.org/abs/2411.04468), [parallel joins in AutoGen GraphFlow](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/graph-flow.html), and [artifact handoff in Anthropic's harness design](https://www.anthropic.com/research/harness-design-long-running-apps).

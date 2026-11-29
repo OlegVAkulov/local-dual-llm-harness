@@ -12,6 +12,8 @@ Run two local OpenAI-compatible model servers behind one endpoint. The gateway a
 
 The example is a self-contained Canvas animation. The gateway does not recognize its filename or inject a scene, task-specific roles, assets, or an expected output path. The example includes earlier diagnostic runs that did use specialized scaffolding. Their results are labeled separately.
 
+The target design is **Iterative Dual-LLM Collaboration with Quality Gates**. It has two evidence-driven loops for approving a plan and accepting a checked result. Roles follow the task, and each revision preserves its evidence and authorship. [Architecture and implementation status](docs/architecture.md).
+
 ## Run locally
 
 Use Python 3.10+ and two already configured local inference servers. Each must expose `POST /v1/chat/completions`. The readiness probe expects llama.cpp-style `GET /props` from each backend. The resulting API binds to `127.0.0.1` and expects a compatible chat or agent client to maintain history and execute tools. Browser and filesystem tools belong to that client.
