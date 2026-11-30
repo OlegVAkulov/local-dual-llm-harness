@@ -52,6 +52,7 @@ The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [hard
 - [02 · Financial reconciliation](experiments/02-financial-reconciliation/prompt.md). Published benchmark prompt with example CSV data. A measured run and its outputs are pending. The benchmark requires a multi-file Python deliverable, an independent calculation, and reproducible tests.
 - [03 · Aquarium](experiments/03-aquarium/README.md). Visual reference search, four repairs with Edge checks, and the saved checkpoint.
 - [Harness pilot](docs/harness-pilot.md). Optional gateway with durable phases, versioned candidates, and review-driven visual research.
+- [Planned effort and reviewer comparison](docs/effort-reviewer-evaluation.md). Aquarium protocol for testing author effort and automatic intermediate reviews.
 - [Architecture](docs/architecture.md) and [experiment method](docs/methodology.md).
 - [Measured timings, failures, and fixes](experiments/01-canvas-car/results.md).
 
