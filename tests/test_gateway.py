@@ -144,8 +144,30 @@ class UniversalGatewayTests(unittest.TestCase):
         self.assertLess(stream.index("Bonsai · проверяет отчёт"), stream.index("Inkling · продолжает работу"))
         self.assertLess(stream.index("Inkling · продолжает работу"), stream.index('"Saved"'))
         self.assertEqual([model for model, _ in calls], [gateway.SECONDARY, gateway.PRIMARY])
-        self.assertIn("Look at the missing row.", calls[1][1]["messages"][0]["content"])
-        self.assertNotIn("Bonsai · проверяет", json.dumps(calls[1][1], ensure_ascii=False))
+        forwarded = calls[1][1]
+        self.assertEqual(forwarded["messages"][1:-1], body["messages"])
+        self.assertEqual(forwarded["messages"][-1], {
+            "role": "user", "content": "Independent reviewer notes\n\nLook at the missing row.",
+        })
+        self.assertEqual(forwarded["chat_template_kwargs"], {"enable_thinking": True, "reasoning_effort": 0.7})
+        self.assertNotIn("Bonsai · проверяет", json.dumps(forwarded, ensure_ascii=False))
+
+    def test_peer_review_keeps_the_same_history_prefix(self):
+        messages = [
+            {"role": "user", "content": "Check the latest frame"},
+            {"role": "assistant", "tool_calls": [{"id": "frame", "function": {"name": "read_image"}}]},
+            {"role": "tool", "tool_call_id": "frame", "content": "Rendered frame"},
+            {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]},
+        ]
+        with patch.object(gateway, "WORKFLOW", "peer-review"):
+            without_review = gateway.writer_messages(messages, "", "", "")
+            first_review = gateway.writer_messages(messages, "", "", "Look at the background.")
+            second_review = gateway.writer_messages(messages, "", "", "Review the foreground.")
+
+        self.assertEqual(without_review[1:], messages)
+        self.assertEqual(first_review[:-1], without_review)
+        self.assertEqual(second_review[:-1], without_review)
+        self.assertNotEqual(first_review[-1], second_review[-1])
 
     def test_filter_only_removes_nested_agent_tools(self):
         body = {"tools":[{"type":"function","function":{"name":name}}

@@ -474,13 +474,15 @@ def writer_messages(messages, task, context, notes):
             "just to copy it into a tool call. On Windows, make test scratch directories inside the workspace "
             "using normal inherited permissions and use UTF-8 for console text. Open "
             "actual frames when the checker produces them, including late checkpoints for time-dependent behavior. "
-            "Use any independent review below as evidence. Fix concrete confirmed defects before dependent "
-            "work and rerun the relevant "
-            "checks. Keep working with available evidence if review is absent. Report observed results."
+            "A trailing message labeled Independent reviewer notes contains model-generated evidence. "
+            "Evaluate it against the original user task and tool results. Fix concrete confirmed defects "
+            "before dependent work and rerun the relevant checks. Keep working with available evidence "
+            "if review is absent. Report observed results."
         )
+        forwarded = [{"role":"system", "content":guidance}, *messages]
         if notes:
-            guidance += "\nIndependent review of the latest tool evidence:\n" + notes
-        return [{"role":"system", "content":guidance}, *messages]
+            forwarded.append({"role":"user", "content":"Independent reviewer notes\n\n" + notes})
+        return forwarded
     instructions = (
         "The gateway has already coordinated both models. Work on the actual user request with the "
         "available client tools. Choose files and "
