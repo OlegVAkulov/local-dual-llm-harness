@@ -32,15 +32,17 @@ Start new sessions with the same prompt, permitted references, tools, model buil
 | --- | --- | --- |
 | A | `0.7` | Current checkpoints, `0.1`, thinking disabled |
 | B | `0.7` | Proactive intermediate checks, `0.1`, thinking disabled |
-| C | `0.9` if verified by the backend | Same checkpoints and reviewer settings as B |
+| C | Backend-verified `max` if available, otherwise a separately labeled `0.9` trial | Same checkpoints and reviewer settings as B |
 | D | Same author settings as C | Same checkpoints, proposed `0.7` with thinking enabled, subject to support |
 
-A→B isolates the effect of intermediate review. B→C varies author effort. C→D varies reviewer effort. Keep continuation and planning settings matched across runs. A separate comparison can evaluate reasoning during a continuation.
+A→B isolates the effect of intermediate review. B→C varies author effort. C→D varies reviewer effort at the same author setting. The `0.9` trial has its own label. Keep continuation and planning settings matched across runs. A separate comparison can evaluate reasoning during a continuation.
 
 Use the original desktop and mobile checks at 0, 4 and 10 seconds. Record time to a working artifact and to an accepted version, technical regressions, corrected defects, unnecessary interventions, repeated failures, and the cost of review. Repeat ambiguous comparisons and validate the procedure on a different task type.
 
 ## Automatic intervention at a checkpoint
 
 A checkpoint carries the exact candidate revision, its changes, and tool results. Bonsai checks these observations against the original requirement. The gateway can continue, request a localized repair, or ask for replanning when evidence contradicts a premise. A repeat of the same verified defect triggers a different approach and preserves the last technically working candidate. A positive verdict stays bound to its checked revision.
+
+For a repeated defect, the reviewer identifies the evidence, the premise that failed, and an applicable test for the next approach. The gateway sends these to the author with the last working candidate. Count the intervention as successful when a fresh check shows the original defect resolved on the changed revision. Longer tasks use observable intermediate results to give the reviewer a chance to alter the next model request. Interrupting an active model request is a separate capability to evaluate.
 
 This is a proposed comparison protocol. The checks are designed around observable steps and artifacts and can run without a user message between steps.
