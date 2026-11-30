@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, open, realpath } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, open, realpath, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,15 +53,30 @@ async function readHtml(cwd, filePath, signal) {
             length += bytesRead;
         }
         if (!length || length > maxHtmlBytes) throw new Error('The HTML file must contain 1 to 524288 bytes.');
-        return { bytes: bytes.subarray(0, length), relative };
+        return { bytes: bytes.subarray(0, length), relative, workspace };
     } finally {
         await file.close();
     }
 }
 
-function runEdge(html, reportDirectory, mode, signal) {
+async function createReportDirectory(workspace) {
+    const reports = path.join(workspace, 'harness-drafts');
+    try {
+        await mkdir(reports);
+    } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+    }
+    if (!(await lstat(reports)).isDirectory() || path.relative(reports, await realpath(reports))) {
+        throw new Error('harness-drafts must be a regular directory inside the current workspace.');
+    }
+    return mkdtemp(path.join(reports, 'edge-'));
+}
+
+function runEdge(html, reportDirectory, mode, viewportOptions, signal) {
     return new Promise((resolve, reject) => {
-        const browserCheck = spawn(process.execPath, [checker, playwright(), reportDirectory, mode], {
+        const browserCheck = spawn(process.execPath, [
+            checker, playwright(), reportDirectory, mode, '[]', JSON.stringify(viewportOptions),
+        ], {
             env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
             windowsHide: true,
             signal,
@@ -94,7 +109,7 @@ function runEdge(html, reportDirectory, mode, signal) {
 export function apply(ctx) {
     ctx.tools.register({
         name: 'check_html',
-        description: 'Open an existing self-contained HTML file in local Edge. Check JavaScript, page rendering, and desktop/mobile frames. Use canvas_animation only when the task requires a full-screen animated Canvas 2D. Inspect the returned screenshots for visual requirements.',
+        description: 'Open an existing self-contained HTML file in local Edge. Check JavaScript and capture frames in harness-drafts in the current workspace. Add screen sizes or a resize test only when required by the task. Use canvas_animation for full-screen animated Canvas 2D. Inspect the returned frames for visual requirements.',
         parameters: {
             type: 'object', additionalProperties: false, required: ['file_path'],
             properties: {
@@ -102,6 +117,13 @@ export function apply(ctx) {
                 kind: { type: 'string', enum: ['page', 'canvas_animation'], description: 'Default: page.' },
                 timeline_seconds: { type: 'array', items: { type: 'integer' },
                     description: 'One to three increasing checkpoints from 0 to 30 seconds, starting at 0. Defaults to [0] for a page and [0, 4, 10] for Canvas animation.' },
+                viewports: { type: 'array', minItems: 1, maxItems: 4,
+                    items: { type: 'object', required: ['width', 'height'], additionalProperties: false,
+                        properties: { width: { type: 'integer', minimum: 1, maximum: 8192 },
+                            height: { type: 'integer', minimum: 1, maximum: 8192 } } },
+                    description: 'Only the screen sizes required by the task. Default: a single 1440 by 900 capture.' },
+                check_resize: { type: 'boolean',
+                    description: 'Also check resizing from the first to the second size when required by the task.' },
             },
         },
         output: {
@@ -113,21 +135,28 @@ export function apply(ctx) {
             if (!exec.agent) throw new Error('HTML verification requires an active Harness session.');
             const kind = args.kind ?? 'page';
             const timeline = args.timeline_seconds ?? (kind === 'canvas_animation' ? [0, 4, 10] : [0]);
+            const viewports = args.viewports ?? [{ width: 1440, height: 900 }];
+            const checkResize = args.check_resize ?? false;
             try {
                 if (timeline.length < 1 || timeline.length > 3 || timeline[0] !== 0 || timeline.some((second, index) =>
                     !Number.isInteger(second) || second > 30 || (index && second <= timeline[index - 1]))) {
                     throw new Error('Choose one to three increasing times starting at zero, up to 30 seconds.');
                 }
+                const sizes = new Set(viewports.map(({ width, height }) => `${width}x${height}`));
+                if (sizes.size !== viewports.length || (checkResize && viewports.length < 2)) {
+                    throw new Error('Choose distinct screen sizes. A resize check requires two sizes.');
+                }
                 const cwd = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
-                const { bytes, relative } = await readHtml(cwd, args.file_path, exec.signal);
+                const { bytes, relative, workspace } = await readHtml(cwd, args.file_path, exec.signal);
                 const sha256 = createHash('sha256').update(bytes).digest('hex');
                 const html = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-                const reports = path.join(process.env.LOCALAPPDATA || tmpdir(), 'Harness HTML QA');
-                await mkdir(reports, { recursive: true });
-                const directory = await mkdtemp(path.join(reports, 'edge-'));
+                const directory = await createReportDirectory(workspace);
                 const mode = kind === 'canvas_animation' ? 'staged' : 'render';
-                const result = await runEdge(html, directory, `${mode}:${timeline.join(',')}`, exec.signal);
-                return { ...result, file_path: relative, sha256 };
+                const result = await runEdge(html, directory, `${mode}:${timeline.join(',')}`,
+                    { viewports, checkResize }, exec.signal);
+                const report = { ...result, file_path: relative, sha256, report_path: path.join(directory, 'report.json') };
+                await writeFile(report.report_path, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+                return report;
             } catch (error) {
                 exec.signal.throwIfAborted();
                 return { status: 'check_error', checks: [{ stage: 'edge', failures: [error.message] }] };

@@ -38,7 +38,7 @@ This plugin was verified with the installed Harness CLI on an unprepared folder.
 
 Install Playwright for Node and Microsoft Edge. Keep `scripts/html-edge-tool.mjs` and `scripts/canvas-edge-check.cjs` in the same directory. Add the native plugin as an insert in the desktop profile, using the local module's file URI as shown above. The tool accepts relative and absolute HTML paths inside the working directory reported by Harness at the time of the call.
 
-In page mode it checks rendering at desktop and mobile sizes. Canvas animation mode also records a timeline for visual review and checks motion and resizing. The report includes the SHA-256 of the file on disk and paths to the captured frames. The installed Harness was tested with identically named files in different working directories and attempts to read outside the active directory.
+Page mode checks rendering at one viewport by default. Set `viewports` when the task needs specific screen sizes and `check_resize` when it needs resize testing. Canvas animation mode also captures a timeline and checks motion. The report and frames are saved in a new run directory under `harness-drafts/` in the active project. The report includes the SHA-256 of the checked file and paths to the frames. The installed Harness was tested with identically named files in different working directories and attempts to read outside the active directory.
 
 ## Financial benchmark verifier
 

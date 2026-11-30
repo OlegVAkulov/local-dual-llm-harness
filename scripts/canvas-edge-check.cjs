@@ -2,7 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const [playwrightPath, reportDirectory, mode = '', probeJson = '[]'] = process.argv.slice(2);
+const [playwrightPath, reportDirectory, mode = '', probeJson = '[]', viewportJson] = process.argv.slice(2);
 const longCheck = mode === 'long';
 const renderOnly = mode.startsWith('render:');
 const checkpoints = /^(staged|render):/.test(mode) ? mode.split(':')[1].split(',').map(Number) : [];
@@ -11,6 +11,7 @@ const { chromium } = require(playwrightPath);
 const documentUrl = 'https://inkling-canvas.invalid/document.html';
 const desktop = { width: 1440, height: 900 };
 const mobile = { width: 390, height: 844 };
+const viewportOptions = viewportJson ? JSON.parse(viewportJson) : null;
 const policy = [
     "default-src 'none'",
     "script-src 'unsafe-inline'",
@@ -249,22 +250,23 @@ async function main() {
     }
     const browser = await chromium.launch({ channel: 'msedge', headless: true, timeout: 10000 });
     try {
-        const desktopIssues = new Set();
-        const mobileIssues = new Set();
-        const start = performance.now();
-        const desktopPage = await openPage(browser, html, desktop, desktopIssues);
-        const mobileStart = performance.now();
-        const mobilePage = await openPage(browser, html, mobile, mobileIssues);
+        const viewports = viewportOptions?.viewports ?? [desktop, mobile];
         const check = longCheck ? sampleLong : checkpoints.length ? sampleStaged : sample;
-        const [desktopResult, mobileResult] = await Promise.all([
-            check(desktopPage, 'desktop', desktop, desktopIssues, start),
-            check(mobilePage, 'mobile', mobile, mobileIssues, mobileStart),
-        ]);
-        desktopIssues.clear();
-        const resizeStart = performance.now();
-        await desktopPage.setViewportSize(mobile);
-        const resizeResult = await sample(desktopPage, 'desktop-to-mobile', mobile, desktopIssues, resizeStart);
-        const checks = [desktopResult, mobileResult, resizeResult];
+        const pages = await Promise.all(viewports.map(async (viewport, index) => {
+            const label = viewportOptions ? `viewport-${viewport.width}x${viewport.height}` : ['desktop', 'mobile'][index];
+            const start = performance.now();
+            const issues = new Set();
+            const page = await openPage(browser, html, viewport, issues);
+            return { page, result: await check(page, label, viewport, issues, start) };
+        }));
+        const checks = pages.map(({ result }) => result);
+        if (!viewportOptions || viewportOptions.checkResize) {
+            const start = performance.now();
+            const { page } = pages[0];
+            const label = viewportOptions ? 'viewport-resize' : 'desktop-to-mobile';
+            await page.setViewportSize(viewports[1]);
+            checks.push(await sample(page, label, viewports[1], new Set(), start));
+        }
         const status = checks.every(check => check.failures.length === 0) ? 'pass' : 'fail';
         process.stdout.write(JSON.stringify({ status, checks }));
     } finally {
