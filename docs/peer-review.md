@@ -36,7 +36,7 @@ This plugin was verified with the installed Harness CLI on an unprepared folder.
 
 ## HTML verification in the active project
 
-Install Playwright for Node and Microsoft Edge. Keep `scripts/html-edge-tool.mjs` and `scripts/canvas-edge-check.cjs` in the same directory. Add the native plugin as an insert in the desktop profile, using the local module's file URI as shown above. The tool reads a relative HTML path using the working directory from Harness at the time of the call.
+Install Playwright for Node and Microsoft Edge. Keep `scripts/html-edge-tool.mjs` and `scripts/canvas-edge-check.cjs` in the same directory. Add the native plugin as an insert in the desktop profile, using the local module's file URI as shown above. The tool accepts relative and absolute HTML paths inside the working directory reported by Harness at the time of the call.
 
 In page mode it checks rendering at desktop and mobile sizes. Canvas animation mode also records a timeline for visual review and checks motion and resizing. The report includes the SHA-256 of the file on disk and paths to the captured frames. The installed Harness was tested with identically named files in different working directories and attempts to read outside the active directory.
 

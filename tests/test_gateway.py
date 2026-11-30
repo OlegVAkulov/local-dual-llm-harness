@@ -14,6 +14,24 @@ import gateway
 
 
 class UniversalGatewayTests(unittest.TestCase):
+    def test_peer_reviews_overwritten_file_after_harness_context_refresh(self):
+        user = {"role": "user", "content": "Update the project file"}
+        args = {"file_path": "notes.md", "content": "updated content"}
+        write = {"role": "assistant", "tool_calls": [{
+            "id": "overwritten", "function": {"name": "write", "arguments": json.dumps(args)},
+        }]}
+        receipt = {"role": "tool", "tool_call_id": "overwritten",
+                   "content": "<path>notes.md</path>\n<type>file</type>\n<content>\nUpdated file\n</content>"}
+        refresh = {"role": "user", "content": "Time sampled while preparing turn 1, step 8: 2026-11-30T19:40:19+03:00\n"
+                   "Browser time zone for this request: Europe/Moscow.\nElapsed since the preceding step context: 15m 13s."}
+        registry = {"role": "developer", "content": "Tool registry changed"}
+        with patch.object(gateway, "WORKFLOW", "peer-review"):
+            event, task, evidence = gateway.event_for([user, write, receipt, refresh, registry])
+            self.assertEqual((event, task), ("artifact_review", user["content"]))
+            self.assertEqual(json.loads(evidence[0]["content"])["input"], args)
+            next_task = {"role": "user", "content": "Start a separate task"}
+            self.assertIsNone(gateway.event_for([user, write, receipt, refresh, registry, next_task])[0])
+
     def test_peer_calls_for_help_on_second_failure_until_progress(self):
         user = {"role":"user", "content":"Run a local tool"}
 

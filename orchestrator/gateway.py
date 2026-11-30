@@ -93,6 +93,22 @@ def user_group(messages, end):
     return messages[start:end+1]
 
 
+def peer_routing_messages(messages):
+    routed = []
+    for message in messages:
+        role = message.get("role")
+        if role in {"system", "developer"}:
+            continue
+        if role == "user":
+            text = as_text(message.get("content")).strip()
+            if ((text.startswith("<system-reminder>\n") and text.endswith("\n</system-reminder>"))
+                or (re.match(r"^Time sampled while preparing turn \d+, step \d+: ", text)
+                    and "\nElapsed since the preceding " in text)):
+                continue
+        routed.append(message)
+    return routed
+
+
 def conversation_context(messages):
     """Carry a small, chat-local work record into fresh model requests."""
     current = latest_user(messages)
@@ -219,6 +235,8 @@ def peer_check(message):
 
 
 def event_for(messages):
+    if WORKFLOW == "peer-review":
+        messages = peer_routing_messages(messages)
     start = latest_user(messages)
     if start is None:
         return None, "", []

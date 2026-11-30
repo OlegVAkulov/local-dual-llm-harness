@@ -24,16 +24,21 @@ function playwright() {
 }
 
 async function readHtml(cwd, filePath, signal) {
-    if (typeof filePath !== 'string' || !/\.html?$/i.test(filePath) || /^[\\/]/.test(filePath)
-        || filePath.includes(':') || filePath.split(/[\\/]/).includes('..')) {
-        throw new Error('Use a relative path to an HTML file in the current workspace.');
+    if (typeof filePath !== 'string' || !/\.html?$/i.test(filePath) || filePath.split(/[\\/]/).includes('..')) {
+        throw new Error('Use a path to an HTML file inside the current workspace.');
+    }
+    const root = path.parse(filePath).root;
+    if ((root && !path.isAbsolute(filePath)) || filePath.slice(root.length).includes(':')) {
+        throw new Error('Use a path to a regular HTML file inside the current workspace.');
     }
     const workspace = await realpath(cwd);
     const requested = path.resolve(workspace, filePath);
+    const relative = path.relative(workspace, requested);
+    if (path.isAbsolute(relative) || relative.split(path.sep)[0] === '..') {
+        throw new Error('The HTML file must be inside the current workspace.');
+    }
     const resolved = await realpath(requested);
-    const relative = path.relative(workspace, resolved);
-    if (path.isAbsolute(relative) || relative.split(path.sep)[0] === '..'
-        || path.relative(resolved, requested) || !(await lstat(requested)).isFile()) {
+    if (path.relative(resolved, requested) || !(await lstat(requested)).isFile()) {
         throw new Error('Use a regular HTML file inside the current workspace.');
     }
     const file = await open(resolved, 'r');
@@ -93,7 +98,7 @@ export function apply(ctx) {
         parameters: {
             type: 'object', additionalProperties: false, required: ['file_path'],
             properties: {
-                file_path: { type: 'string', description: 'Relative HTML path in the current workspace.' },
+                file_path: { type: 'string', description: 'Relative or absolute HTML path inside the current workspace.' },
                 kind: { type: 'string', enum: ['page', 'canvas_animation'], description: 'Default: page.' },
                 timeline_seconds: { type: 'array', items: { type: 'integer' },
                     description: 'One to three increasing checkpoints from 0 to 30 seconds, starting at 0. Defaults to [0] for a page and [0, 4, 10] for Canvas animation.' },
