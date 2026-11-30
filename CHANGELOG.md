@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Published the opt-in Harness pilot with version-bound review, direct visual reference search, durable model phases, and exact repair checks.
+- Archived the Aquarium checkpoint, reference provenance, two Edge captures, and the open realism findings.
+
 - Documented the two quality gates, task-dependent roles, persisted run state, and evidence-based repair and stop conditions.
 - Specified version-bound approvals, their invalidation rules, independent reviews, and the three collaboration modes selected at planning time.
 

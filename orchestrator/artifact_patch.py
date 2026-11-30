@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 from html.parser import HTMLParser
+import re
 
 
 def digest(text):
@@ -83,3 +84,22 @@ def format_diagnostic(path, contents):
     if parser.outside is not None:
         return f"Text outside the HTML document at line {parser.outside}."
     return None
+
+
+def extract_fenced_html(path, response):
+    """Return bytes as text from the unique complete HTML block in a model response."""
+    if not path.lower().endswith((".html", ".htm")) or not format_diagnostic(path, response):
+        return None
+    delimiters = list(re.finditer(r"(?m)^```[^\r\n]*", response))
+    if len(delimiters) != 2 or delimiters[1][0].strip() != "```":
+        return None
+    if delimiters[0][0].strip().casefold() not in {"```html", "```"}:
+        return None
+    start = response.find("\n", delimiters[0].end())
+    if start < 0:
+        return None
+    candidate = response[start + 1:delimiters[1].start()]
+    outside = response[:delimiters[0].start()] + response[delimiters[1].end():]
+    if re.search(r"(?i)<!doctype\s+html|<html(?:\s|>)", outside) or format_diagnostic(path, candidate):
+        return None
+    return candidate

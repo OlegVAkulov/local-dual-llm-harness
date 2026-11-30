@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Living Aquarium</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #04070b; }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const TAU = Math.PI * 2;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const wrapAngle = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
+  function mulberry(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+  let W = 0, H = 0, dpr = 1;
+  let tankX = 0, tankY = 0, tankW = 0, tankH = 0;
+  let waterlineY = 0, seabedY = 0, sandBottomY = 0;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const m = Math.min(W, H) * 0.045 + 16;
+    tankX = m; tankY = m * 0.72; tankW = W - m * 2; tankH = H - m * 1.62;
+    waterlineY = tankY + tankH * 0.16;
+    seabedY = tankY + tankH * 0.86;
+    sandBottomY = tankY + tankH;
+  }
+  window.addEventListener('resize', resize);
+
+  function roundedRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /* ---------- data ---------- */
+  const fishConfigs = [
+    { size: 0.060, speed: 0.085, turn: 3.4, dorsal:'#ff9235', mid:'#f26822', ventral:'#d14a12', stripe:'#ffffff', fin:'#ff7a26', stripeW: 0.055, stripes:[0.32, 0.52, 0.74] },
+    { size: 0.058, speed: 0.115, turn: 2.9, dorsal:'#37a1e3', mid:'#1f7fc0', ventral:'#0f5d9e', stripe:'#0d3f6e', fin:'#1d6fb0', stripeW: 0.05,  stripes:[0.38, 0.62] },
+    { size: 0.048, speed: 0.130, turn: 3.6, dorsal:'#ffd94d', mid:'#f0a51f', ventral:'#c67a12', stripe:'#1e2a33', fin:'#e0a32a', stripeW: 0.06,  stripes:[0.34, 0.55, 0.72] },
+    { size: 0.046, speed: 0.100, turn: 3.0, dorsal:'#ff5b5b', mid:'#d63a3a', ventral:'#a81f1f', stripe:'#ffd9c9', fin:'#e0402f', stripeW: 0.05,  stripes:[0.42, 0.68] },
+    { size: 0.044, speed: 0.140, turn: 3.9, dorsal:'#7ee0d0', mid:'#2fa08a', ventral:'#17795e', stripe:'#eafffb', fin:'#6be4c8', stripeW: 0.045, stripes:[0.45] },
+    { size: 0.052, speed: 0.120, turn: 3.1, dorsal:'#b9ccd8', mid:'#7e96a8', ventral:'#546d7c', stripe:'#2e3d48', fin:'#7e96a8', stripeW: 0.035, stripes:[0.3, 0.52, 0.7] }
+  ];
+  const plants = [
+    { fx: 0.07, h: 0.36, blades: 5, phase: 0.0, sway: 0.9 },
+    { fx: 0.16, h: 0.27, blades: 4, phase: 1.7, sway: 1.1 },
+    { fx: 0.32, h: 0.45, blades: 6, phase: 3.1, sway: 0.8 },
+    { fx: 0.57, h: 0.32, blades: 5, phase: 0.9, sway: 1.2 },
+    { fx: 0.73, h: 0.42, blades: 6, phase: 2.2, sway: 0.85 },
+    { fx: 0.90, h: 0.33, blades: 5, phase: 4.0, sway: 1.0 }
+  ];
+  const rocks = [
+    { fx: 0.12, w: 0.24, h: 0.10 },
+    { fx: 0.45, w: 0.30, h: 0.07 },
+    { fx: 0.78, w: 0.22, h: 0.11 }
+  ];
+  const pebbles = [];
+  (function () {
+    const r = mulberry(7);
+    for (let i = 0; i < 110; i++) pebbles.push({ fx: r(), fy: r(), r: 2 + r() * 7, shade: 0.55 + r() * 0.45 });
+  })();
+  const corals = [
+    { fx: 0.17, h: 0.11, seed: 21, col: '#ff8a63', dark: '#c9473a' },
+    { fx: 0.44, h: 0.075, seed: 77, col: '#f08ac0', dark: '#b06a94' },
+    { fx: 0.83, h: 0.12, seed: 5,  col: '#ff9a4e', dark: '#c2572f' }
+  ];
+  function makeCoralUnit(seed) {
+    const r = mulberry(seed);
+    const branches = [];
+    function grow(x, y, angle, length, width, depth) {
+      if (depth <= 0 || width < 0.02) return;
+      const nx = x + Math.cos(angle) * length;
+      const ny = y + Math.sin(angle) * length;
+      branches.push({ x1: x, y1: y, x2: nx, y2: ny, w: width });
+      const n = depth >= 3 ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        const spread = (i - (n - 1) / 2) * 0.55 + (r() - 0.5) * 0.25;
+        grow(nx, ny, angle + spread, length * 0.68, width * 0.66, depth - 1);
+      }
+    }
+    grow(0, 0, -Math.PI / 2, 0.34, 0.10, 5);
+    return branches;
+  }
+  corals.forEach(c => { c.branches = makeCoralUnit(c.seed); });
+
+  const rays = [
+    { fx: 0.18, w: 0.10, phase: 0.0, speed: 0.13, alpha: 0.20 },
+    { fx: 0.42, w: 0.14, phase: 1.7, speed: 0.09, alpha: 0.16 },
+    { fx: 0.66, w: 0.08, phase: 3.0, speed: 0.11, alpha: 0.19 },
+    { fx: 0.88, w: 0.12, phase: 4.2, speed: 0.07, alpha: 0.14 }
+  ];
+  const caustics = [
+    { fx: 0.30, phase: 0.0, speed: 0.11, r: 0.16, alpha: 0.10 },
+    { fx: 0.60, phase: 2.4, speed: 0.08, r: 0.20, alpha: 0.08 },
+    { fx: 0.80, phase: 4.0, speed: 0.14, r: 0.12, alpha: 0.11 }
+  ];
+
+  let fish = [];
+  function initFish() {
+    fish = fishConfigs.map((c, i) => ({
+      ...c,
+      x: 0.14 + (i % 3) * 0.24 + rand(-0.02, 0.02),
+      y: 0.10 + (i % 2) * 0.26 + rand(0, 0.18),
+      angle: rand(0, TAU),
+      tailPhase: rand(0, TAU),
+      phase: rand(0, TAU),
+      target: null,
+      retargetAt: rand(0, 5),
+      speedJitter: rand(0.9, 1.1)
+    }));
+  }
+  const bubbles = [];
+  function initBubbles() {
+    bubbles.length = 0;
+    for (let i = 0; i < 16; i++) bubbles.push({ fx: rand(0.06, 0.94), fy: rand(0.02, 0.92), r: rand(2.2, 5.4), speed: rand(0.09, 0.20), phase: rand(0, TAU), amp: rand(2.5, 6.5) });
+  }
+  const plankton = [];
+  function initPlankton() {
+    plankton.length = 0;
+    for (let i = 0; i < 54; i++) plankton.push({ fx: rand(0.03, 0.97), fy: rand(0.02, 0.98), r: rand(0.7, 2.1), speed: rand(0.006, 0.02) * rand(0.5, 1), drift: rand(-1, 1), phase: rand(0, TAU) });
+  }
+
+  /* ---------- update ---------- */
+  function updateFish(f, dt, t) {
+    if (!f.target || f.retargetAt <= t || Math.hypot(f.target.x - f.x, f.target.y - f.y) < 0.06) {
+      f.target = { x: rand(0.1, 0.9), y: rand(0.06, 0.7) };
+      f.retargetAt = t + rand(5, 11);
+    }
+    let sx = 0, sy = 0;
+    for (const o of fish) {
+      if (o === f) continue;
+      const ddx = f.x - o.x, ddy = (f.y - o.y) * 1.6;
+      const d2 = ddx * ddx + ddy * ddy;
+      if (d2 < 0.04) {
+        const d = Math.sqrt(d2) || 0.001;
+        const w = (0.2 - d) / 0.2;
+        sx += (ddx / d) * w * 1.1;
+        sy += (ddy / d) * w * 1.1;
+      }
+    }
+    let dx = f.target.x - f.x + sx * 0.35;
+    let dy = f.target.y - f.y + sy * 0.35;
+    if (f.x < 0.07) dx += 0.3;
+    if (f.x > 0.93) dx -= 0.3;
+    if (f.y < 0.05) dy += 0.2;
+    if (f.y > 0.72) dy -= 0.2;
+    const desired = Math.atan2(dy, dx);
+    f.angle += wrapAngle(desired - f.angle) * Math.min(1, dt * f.turn);
+    const sp = f.speed * f.speedJitter * (0.85 + 0.25 * Math.sin(t * 0.9 + f.phase));
+    f.x += Math.cos(f.angle) * sp * dt;
+    f.y += Math.sin(f.angle) * sp * dt * 0.6;
+    f.y = clamp(f.y, 0.03, 0.78);
+    f.x = clamp(f.x, 0.03, 0.97);
+    f.tailPhase += dt * (7 + sp * 60);
+  }
+  function update(dt, t) {
+    for (const f of fish) updateFish(f, dt, t);
+    for (const b of bubbles) {
+      b.fy -= b.speed * dt;
+      b.phase += dt * 2.2;
+      if (b.fy < 0.02) { b.fy = 0.96; b.fx = rand(0.06, 0.94); }
+    }
+    for (const p of plankton) {
+      p.fx += p.drift * p.speed * dt;
+      p.fy += Math.sin(t * 0.5 + p.phase) * 0.01 * dt;
+      if (p.fx < 0) p.fx = 1; if (p.fx > 1) p.fx = 0;
+      p.fy = clamp(p.fy, 0.02, 0.98);
+    }
+  }
+
+  /* ---------- drawing ---------- */
+  function drawRoom() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#101a22'); g.addColorStop(0.5, '#070d13'); g.addColorStop(1, '#03060a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const rg = ctx.createRadialGradient(W / 2, H * 0.05, 10, W / 2, H * 0.05, Math.max(W, H) * 0.7);
+    rg.addColorStop(0, 'rgba(140,190,215,0.14)');
+    rg.addColorStop(1, 'rgba(140,190,215,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+  function drawTankBase() {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 38; ctx.shadowOffsetY = 18;
+    roundedRect(tankX - 10, tankY - 10, tankW + 20, tankH + 20, 18);
+    ctx.fillStyle = '#1b2733'; ctx.fill();
+    ctx.restore();
+    ctx.save();
+    roundedRect(tankX - 4, tankY - 4, tankW + 8, tankH + 8, 15);
+    ctx.fillStyle = '#2c3e4d'; ctx.fill();
+    ctx.restore();
+  }
+  function drawAir() {
+    const g = ctx.createLinearGradient(0, tankY, 0, waterlineY);
+    g.addColorStop(0, '#e9f3f7');
+    g.addColorStop(0.7, '#c4dbe2');
+    g.addColorStop(1, '#a9c9d4');
+    ctx.fillStyle = g;
+    ctx.fillRect(tankX, tankY, tankW, waterlineY - tankY);
+  }
+  function drawWater() {
+    const g = ctx.createLinearGradient(0, waterlineY, 0, sandBottomY);
+    g.addColorStop(0, '#3d8ea6');
+    g.addColorStop(0.25, '#1e6483');
+    g.addColorStop(0.6, '#0f3d5c');
+    g.addColorStop(1, '#071f33');
+    ctx.fillStyle = g;
+    ctx.fillRect(tankX, waterlineY, tankW, sandBottomY - waterlineY);
+  }
+  function drawRays(t) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const ray of rays) {
+      const bx = tankX + ray.fx * tankW;
+      const tilt = Math.sin(t * ray.speed + ray.phase) * 0.14;
+      const bw = ray.w * tankW;
+      const drift = tilt * (seabedY - waterlineY) * 0.35;
+      const g = ctx.createLinearGradient(0, waterlineY, 0, seabedY);
+      g.addColorStop(0, `rgba(190,235,255,${ray.alpha})`);
+      g.addColorStop(1, 'rgba(190,235,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(bx - bw * 0.5, waterlineY);
+      ctx.lineTo(bx + bw * 0.5, waterlineY);
+      ctx.lineTo(bx + bw * 0.9 + drift, seabedY);
+      ctx.lineTo(bx - bw * 0.3 + drift, seabedY);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawRocks() {
+    for (const rock of rocks) {
+      const rx = tankX + rock.fx * tankW;
+      const w = rock.w * tankW, h = rock.h * tankH;
+      ctx.fillStyle = 'rgba(12, 38, 55, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(rx, seabedY - h * 0.1, w * 0.5, h * 0.5, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(30, 62, 84, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(rx - w * 0.1, seabedY - h * 0.22, w * 0.32, h * 0.34, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+  function drawCaustics(t) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const c of caustics) {
+      const cx = tankX + (c.fx + Math.sin(t * c.speed + c.phase) * 0.1) * tankW;
+      const cy = seabedY - (0.05 + 0.05 * Math.sin(t * c.speed * 1.3 + c.phase)) * tankH;
+      const r = c.r * tankW * (0.8 + 0.2 * Math.sin(t * 0.9 + c.phase));
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, `rgba(190,240,255,${c.alpha})`);
+      g.addColorStop(1, 'rgba(190,240,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r, r * 0.35, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawSand() {
+    const g = ctx.createLinearGradient(0, seabedY, 0, sandBottomY);
+    g.addColorStop(0, '#d6bd8f');
+    g.addColorStop(0.4, '#c2a673');
+    g.addColorStop(1, '#7c684a');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(tankX, sandBottomY);
+    ctx.lineTo(tankX, seabedY + 10);
+    for (let x = tankX; x <= tankX + tankW; x += 18) {
+      const y = seabedY + Math.sin(x * 0.012 + 2.0) * 4 + Math.sin(x * 0.033) * 2.5;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(tankX + tankW, sandBottomY);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 250, 220, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(tankX, seabedY + 4);
+    for (let x = tankX; x <= tankX + tankW; x += 18) {
+      const y = seabedY + Math.sin(x * 0.012 + 2.0) * 4 + Math.sin(x * 0.033) * 2.5;
+      ctx.lineTo(x, y - 2);
+    }
+    ctx.lineTo(tankX + tankW, seabedY + 10);
+    ctx.lineTo(tankX, seabedY + 10);
+    ctx.closePath(); ctx.fill();
+    for (const p of pebbles) {
+      const px = tankX + p.fx * tankW;
+      const py = seabedY + 8 + p.fy * (sandBottomY - seabedY - 12);
+      const rr = p.r * (0.7 + p.fy * 0.6);
+      ctx.fillStyle = `rgba(${Math.round(120 * p.shade)}, ${Math.round(100 * p.shade)}, ${Math.round(70 * p.shade)}, 0.9)`;
+      ctx.beginPath(); ctx.ellipse(px, py, rr, rr * 0.62, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,245,220,0.22)';
+      ctx.beginPath(); ctx.ellipse(px - rr * 0.25, py - rr * 0.28, rr * 0.45, rr * 0.22, -0.4, 0, TAU); ctx.fill();
+    }
+  }
+  function drawPlants(t) {
+    for (const pl of plants) {
+      const bx = tankX + pl.fx * tankW;
+      const baseY = seabedY + 6;
+      const height = pl.h * tankH;
+      for (let i = 0; i < pl.blades; i++) {
+        const off = (i - (pl.blades - 1) / 2) * 0.018 * tankW;
+        const sway = Math.sin(t * pl.sway + pl.phase + i * 0.7) * 0.16;
+        const h = height * (0.72 + 0.28 * Math.sin(i * 1.7 + pl.phase));
+        const tipX = bx + off + Math.sin(sway) * h * 0.55;
+        const tipY = baseY - h;
+        const midX = bx + off + Math.sin(sway * 0.5) * h * 0.22;
+        const midY = baseY - h * 0.55;
+        const grad = ctx.createLinearGradient(bx, baseY, tipX, tipY);
+        grad.addColorStop(0, '#1d5c3a');
+        grad.addColorStop(0.6, '#2f8a4e');
+        grad.addColorStop(1, '#5fc46f');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 5 + (i % 3);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx + off, baseY);
+        ctx.quadraticCurveTo(midX, midY, tipX, tipY);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(180,255,190,0.35)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bx + off, baseY);
+        ctx.quadraticCurveTo(midX, midY, tipX, tipY);
+        ctx.stroke();
+      }
+    }
+  }
+  function drawCorals() {
+    for (const c of corals) {
+      const bx = tankX + c.fx * tankW;
+      const baseY = seabedY + 4;
+      const scale = c.h * tankH / 0.34;
+      ctx.save();
+      ctx.translate(bx, baseY);
+      ctx.scale(scale, scale);
+      ctx.lineCap = 'round';
+      for (const br of c.branches) {
+        ctx.strokeStyle = c.dark;
+        ctx.lineWidth = br.w * 1.35;
+        ctx.beginPath(); ctx.moveTo(br.x1, br.y1); ctx.lineTo(br.x2, br.y2); ctx.stroke();
+        ctx.strokeStyle = c.col;
+        ctx.lineWidth = br.w;
+        ctx.beginPath(); ctx.moveTo(br.x1, br.y1); ctx.lineTo(br.x2, br.y2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  function drawFish(f, t) {
+    const fx = tankX + f.x * tankW;
+    const fy = waterlineY + f.y * (seabedY - waterlineY);
+    const len = f.size * tankW;
+    const wob = Math.sin(f.tailPhase);
+    const bodyH = len * 0.20;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(f.angle);
+    const dir = Math.cos(f.angle) >= 0 ? 1 : -1;
+    ctx.scale(dir, 1);
+    const tailWag = wob * 0.45;
+    const finGrad = ctx.createLinearGradient(0, -bodyH, 0, bodyH);
+    finGrad.addColorStop(0, f.dorsal); finGrad.addColorStop(0.55, f.fin); finGrad.addColorStop(1, f.ventral);
+    ctx.fillStyle = finGrad;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.30, 0);
+    ctx.quadraticCurveTo(-len * 0.46, -bodyH * 1.35 + tailWag * bodyH * 0.85, -len * 0.78, -tailWag * bodyH * 1.55);
+    ctx.quadraticCurveTo(-len * 0.50, 0, -len * 0.50, 0);
+    ctx.quadraticCurveTo(-len * 0.50, 0, -len * 0.78, tailWag * bodyH * 1.55);
+    ctx.quadraticCurveTo(-len * 0.46, bodyH * 1.35 + tailWag * bodyH * 0.85, -len * 0.30, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = finGrad;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.16, -bodyH * 0.42);
+    ctx.quadraticCurveTo(len * 0.02, -bodyH * 1.55, len * 0.24, -bodyH * 0.38);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.05, bodyH * 0.4);
+    ctx.fillStyle = finGrad;
+    ctx.quadraticCurveTo(len * 0.05, bodyH * 0.95, len * 0.22, bodyH * 0.36);
+    ctx.closePath(); ctx.fill();
+    const bodyGrad = ctx.createLinearGradient(0, -bodyH, 0, bodyH);
+    bodyGrad.addColorStop(0, f.dorsal);
+    bodyGrad.addColorStop(0.5, f.mid);
+    bodyGrad.addColorStop(1, f.ventral);
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(len * 0.58, 0);
+    ctx.bezierCurveTo(len * 0.46, -bodyH * 0.52, len * 0.12, -bodyH * 0.82, -len * 0.22, -bodyH * 0.46);
+    ctx.bezierCurveTo(-len * 0.34, -bodyH * 0.22, -len * 0.36, 0, -len * 0.36, 0);
+    ctx.bezierCurveTo(-len * 0.36, 0, -len * 0.34, bodyH * 0.22, -len * 0.22, bodyH * 0.46);
+    ctx.bezierCurveTo(len * 0.12, bodyH * 0.82, len * 0.46, bodyH * 0.52, len * 0.58, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = f.stripe;
+    for (const sx of f.stripes) {
+      const px = len * (0.5 - sx);
+      ctx.fillRect(px - len * f.stripeW * 0.5, -bodyH, len * f.stripeW, bodyH * 2);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(len * 0.05, -bodyH * 0.46, len * 0.34, bodyH * 0.24, 0, 0, TAU);
+    ctx.fill();
+    const belly = ctx.createLinearGradient(0, bodyH * 0.1, 0, bodyH);
+    belly.addColorStop(0, 'rgba(255,255,255,0)');
+    belly.addColorStop(1, 'rgba(255,255,255,0.22)');
+    ctx.fillStyle = belly;
+    ctx.beginPath();
+    ctx.ellipse(len * 0.02, bodyH * 0.42, len * 0.34, bodyH * 0.42, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    ctx.lineWidth = Math.max(0.8, len * 0.008);
+    for (let row = 0; row < 6; row++) {
+      const ry = -bodyH * 0.62 + row * bodyH * 0.25;
+      ctx.beginPath();
+      for (let x = -len * 0.36; x <= len * 0.42; x += len * 0.055) {
+        const y = ry + Math.sin(x * 0.16 + row * 1.3) * bodyH * 0.10;
+        if (x === -len * 0.36) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.beginPath();
+      for (let x = -len * 0.36; x <= len * 0.42; x += len * 0.055) {
+        const y = ry - bodyH * 0.06 + Math.sin(x * 0.16 + row * 1.3) * bodyH * 0.10;
+        if (x === -len * 0.36) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(len * 0.22, -bodyH * 0.02, len * 0.16, bodyH * 0.30, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#0a0f14';
+    ctx.beginPath(); ctx.arc(len * 0.40, -bodyH * 0.10, len * 0.045, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.arc(len * 0.42, -bodyH * 0.14, len * 0.018, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  function drawBubbles(t) {
+    for (const b of bubbles) {
+      const bx = tankX + (b.fx + Math.sin(b.phase) * 0.004) * tankW;
+      const by = waterlineY + b.fy * (seabedY - waterlineY);
+      const r = b.r;
+      ctx.strokeStyle = 'rgba(220,245,255,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(bx - r * 0.3, by - r * 0.3, r * 0.32, 0, TAU); ctx.fill();
+    }
+  }
+  function drawPlankton() {
+    ctx.fillStyle = 'rgba(230,245,255,0.5)';
+    for (const p of plankton) {
+      const px = tankX + p.fx * tankW;
+      const py = waterlineY + p.fy * (seabedY - waterlineY);
+      ctx.beginPath(); ctx.arc(px, py, p.r, 0, TAU); ctx.fill();
+    }
+  }
+  function drawWaterSurface(t) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(tankX, tankY, tankW, waterlineY - tankY + 2);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, waterlineY - 8, 0, waterlineY + 10);
+    g.addColorStop(0, 'rgba(255,255,255,0.55)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(tankX, waterlineY);
+    for (let x = tankX; x <= tankX + tankW; x += 8) {
+      const y = waterlineY + Math.sin(x * 0.03 + t * 1.6) * 2.2 + Math.sin(x * 0.011 - t * 0.9) * 1.6;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(tankX + tankW, waterlineY - 10);
+    ctx.lineTo(tankX, waterlineY - 10);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function drawGlass() {
+    ctx.save();
+    roundedRect(tankX, tankY, tankW, tankH, 14);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(6, 18, 28, 0.22)';
+    ctx.fillRect(tankX, tankY, tankW, tankH);
+    const vignette = ctx.createRadialGradient(tankX + tankW * 0.5, tankY + tankH * 0.42, tankW * 0.18, tankX + tankW * 0.5, tankY + tankH * 0.5, tankW * 0.72);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(tankX, tankY, tankW, tankH);
+    ctx.fillStyle = 'rgba(8, 22, 32, 0.16)';
+    ctx.fillRect(tankX, tankY, tankW, tankH);
+    const glassEdge = ctx.createLinearGradient(tankX, 0, tankX + tankW, 0);
+    glassEdge.addColorStop(0, 'rgba(255,255,255,0.20)');
+    glassEdge.addColorStop(0.08, 'rgba(255,255,255,0.02)');
+    glassEdge.addColorStop(0.92, 'rgba(255,255,255,0.02)');
+    glassEdge.addColorStop(1, 'rgba(255,255,255,0.18)');
+    ctx.fillStyle = glassEdge;
+    ctx.fillRect(tankX, tankY, tankW, tankH);
+    const sheen = ctx.createLinearGradient(tankX, tankY, tankX + tankW * 0.35, tankY + tankH);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
+    sheen.addColorStop(0.35, 'rgba(255,255,255,0.05)');
+    sheen.addColorStop(0.6, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(tankX, tankY, tankW, tankH);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(tankX + 6, tankY + 6, tankW * 0.045, tankH - 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.fillRect(tankX + tankW * 0.82, tankY + 6, tankW * 0.025, tankH - 12);
+    ctx.strokeStyle = 'rgba(255,255,255,0.30)';
+    ctx.lineWidth = 2;
+    roundedRect(tankX + 1, tankY + 1, tankW - 2, tankH - 2, 13);
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = '#0a1118';
+    ctx.lineWidth = 16;
+    roundedRect(tankX - 8, tankY - 8, tankW + 16, tankH + 16, 18);
+    ctx.stroke();
+    ctx.strokeStyle = '#1c2a36';
+    ctx.lineWidth = 9;
+    roundedRect(tankX - 6, tankY - 6, tankW + 12, tankH + 12, 17);
+    ctx.stroke();
+    ctx.strokeStyle = '#111a22';
+    ctx.lineWidth = 10;
+    roundedRect(tankX - 5, tankY - 5, tankW + 10, tankH + 10, 16);
+    ctx.stroke();
+    ctx.strokeStyle = '#3a4d5c';
+    ctx.lineWidth = 4;
+    roundedRect(tankX - 5, tankY - 5, tankW + 10, tankH + 10, 16);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1.5;
+    roundedRect(tankX - 8, tankY - 8, tankW + 16, tankH + 16, 18);
+    ctx.stroke();
+    ctx.fillStyle = '#070f16';
+    ctx.fillRect(tankX - 18, tankY + tankH + 10, tankW + 36, 22);
+    ctx.fillStyle = '#243342';
+    ctx.fillRect(tankX - 18, tankY + tankH + 10, tankW + 36, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(tankX - 18, tankY + tankH + 10, tankW + 36, 1.5);
+    ctx.fillStyle = '#0b141c';
+    ctx.fillRect(tankX - 12, tankY + tankH + 8, tankW + 24, 12);
+    ctx.fillStyle = '#2a3946';
+    ctx.fillRect(tankX - 12, tankY + tankH + 8, tankW + 24, 3);
+    ctx.fillStyle = '#0a121a';
+    ctx.fillRect(tankX - 20, tankY - 20, tankW + 40, 18);
+    ctx.fillStyle = '#2b3d4e';
+    ctx.fillRect(tankX - 20, tankY - 20, tankW + 40, 5);
+    ctx.fillStyle = '#0d141b';
+    ctx.fillRect(tankX - 14, tankY - 14, tankW + 28, 10);
+    ctx.fillStyle = '#33465a';
+    ctx.fillRect(tankX - 14, tankY - 14, tankW + 28, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.fillRect(tankX - 14, tankY - 14, tankW + 28, 1.5);
+    ctx.restore();
+  }
+
+  function draw(t) {
+    drawRoom();
+    drawTankBase();
+    ctx.save();
+    roundedRect(tankX, tankY, tankW, tankH, 14);
+    ctx.clip();
+    drawAir();
+    drawWater();
+    drawRays(t);
+    drawPlankton();
+    drawRocks();
+    drawSand();
+    drawCaustics(t);
+    drawPlants(t);
+    drawCorals();
+    const sorted = [...fish].sort((a, b) => a.size - b.size);
+    for (const f of sorted) drawFish(f, t);
+    drawBubbles(t);
+    drawWaterSurface(t);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(tankX, waterlineY - 2, tankW, 3);
+    drawGlass();
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  let elapsed = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    elapsed += dt;
+    update(dt, elapsed);
+    draw(elapsed);
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  initFish();
+  initBubbles();
+  initPlankton();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

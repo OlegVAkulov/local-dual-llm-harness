@@ -46,12 +46,14 @@ The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [hard
 
 - [01 · Canvas car](experiments/01-canvas-car/README.md). Published prompt, HTML, frames, timings, and failures from real runs.
 - [02 · Financial reconciliation](experiments/02-financial-reconciliation/prompt.md). Published benchmark prompt with example CSV data. A measured run and its outputs are pending. The benchmark requires a multi-file Python deliverable, an independent calculation, and reproducible tests.
+- [03 · Aquarium](experiments/03-aquarium/README.md). Visual reference search, four repairs with Edge checks, and the saved checkpoint.
+- [Harness pilot](docs/harness-pilot.md). Optional gateway with durable phases, versioned candidates, and review-driven visual research.
 - [Architecture](docs/architecture.md) and [experiment method](docs/methodology.md).
 - [Measured timings, failures, and fixes](experiments/01-canvas-car/results.md).
 
 ![Desktop frame of the peer-review result](experiments/01-canvas-car/screenshots/peer-review-desktop.png)
 
-Open the HTML files locally. They contain their own Canvas code and request no external assets. The published gateway exposes the original design, where one model integrates both responses. The newer deterministic single-file assembly is being tested on the lab server. Neither those trials nor joint multi-file execution have published acceptance results yet.
+Open the HTML files locally. They contain their own Canvas code and request no external assets. The baseline gateway uses a final integrating model. The optional pilot publishes the deterministic single-file path and its Aquarium checkpoint. Joint multi-file execution remains an experimental route.
 
 ```bash
 python3 -B -m unittest discover -s tests -v

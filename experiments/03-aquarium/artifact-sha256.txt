@@ -1,0 +1,4 @@
+cfc9df3c2f286df101003ffafa83b9a12035cfc0866bb7f65e5ff0e820cf9bec  experiments/03-aquarium/prompt.md
+831180cc93344f2996165126df080f864a3fc28b4f57529a88d78a2aedea3599  experiments/03-aquarium/aquarium.html
+74ce2ea3635022b8b4c48f79e0456e153b3e54307a8a121872f76060a28167d3  experiments/03-aquarium/screenshots/desktop-10s.png
+e33065bd12bf4a67b3eb9a22b953025d1c3b7ea0f3d403e16ad607341aa93ea9  experiments/03-aquarium/screenshots/mobile-10s.png
