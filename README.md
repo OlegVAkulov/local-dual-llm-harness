@@ -16,6 +16,8 @@ The target design is **Iterative Dual-LLM Collaboration with Quality Gates**. It
 
 [Project write-up on LinkedIn (in Russian)](https://www.linkedin.com/feed/update/urn:li:activity:7533062057471045633/)
 
+For an applied example of version-bound verification, see Work1C. It links development tasks to source revisions, checks in a designated 1C test database, and the extension delivered to the developer. [Work1C public documentation](https://github.com/OlegVAkulov/work1c-product)
+
 ## Run locally
 
 Use Python 3.10+ and two already configured local inference servers. Each must expose `POST /v1/chat/completions`. The readiness probe expects llama.cpp-style `GET /props` from each backend. The resulting API binds to `127.0.0.1` and expects a compatible chat or agent client to maintain history and execute tools. Browser and filesystem tools belong to that client.
