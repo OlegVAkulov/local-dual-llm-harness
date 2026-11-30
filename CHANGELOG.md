@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Restored the one-chat author and reviewer workflow with intermediate reviews, visible roles, and help after a repeated tool failure.
+- Published financial reconciliation timings and an optional verifier that reads saved benchmark files by path.
+- Added a Windows Harness profile extension for the workspace preparation error caused by a missing owner permission.
+- Added a workspace-relative HTML and Canvas verification tool for Harness.
+
 - Published the opt-in Harness pilot with version-bound review, direct visual reference search, durable model phases, and exact repair checks.
 - Archived the Aquarium checkpoint, reference provenance, two Edge captures, and the open realism findings.
 

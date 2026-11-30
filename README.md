@@ -8,7 +8,7 @@
 
 The project tests that question with open prompts, comparable inputs, real artifacts, and documented failures. Its focus is **joint execution**: two local models take distinct pieces of a real task, cross-review their work, and use tool evidence to verify the result. Discussion and voting alone cannot show that both models contributed to a working artifact.
 
-Run two local OpenAI-compatible model servers behind one endpoint. The gateway asks both models to propose a division of work, runs their assigned work concurrently, and collects cross-reviews. It can ask both models to examine real tool output, files, and images. One model integrates the evidence and uses the client’s existing tool interface.
+Run two local OpenAI-compatible model servers behind one endpoint. The one-chat workflow lets Inkling work in the open project while Bonsai reviews the plan, saved files, and verification evidence. The gateway also provides a parallel collaboration mode and an experimental gated pilot. [One-chat configuration](docs/peer-review.md)
 
 The example is a self-contained Canvas animation. The gateway does not recognize its filename or inject a scene, task-specific roles, assets, or an expected output path. The example includes earlier diagnostic runs that did use specialized scaffolding. Their results are labeled separately.
 
@@ -39,6 +39,7 @@ curl -fsS http://127.0.0.1:8000/v1/chat/completions \
 | `PAIR_PRIMARY_MODEL`, `PAIR_SECONDARY_MODEL` | `inkling-fast`, `bonsai-27b` |
 | `PAIR_MODEL`, `PAIR_PORT` | `local-dual`, `8000` |
 | `PAIR_CONTEXT` | `98304`, expected context for each backend |
+| `PAIR_WORKFLOW` | `universal`. Set `peer-review` for one-chat author and reviewer. |
 | `PAIR_RUNS` | `runs/`, private local stage metrics |
 | `PAIR_TRACE_TEXT` | Unset. Set to `1` to store generated stage text locally. |
 
@@ -49,7 +50,7 @@ The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [hard
 ## Experiments
 
 - [01 · Canvas car](experiments/01-canvas-car/README.md). Published prompt, HTML, frames, timings, and failures from real runs.
-- [02 · Financial reconciliation](experiments/02-financial-reconciliation/prompt.md). Published benchmark prompt with example CSV data. A measured run and its outputs are pending. The benchmark requires a multi-file Python deliverable, an independent calculation, and reproducible tests.
+- [02 · Financial reconciliation](experiments/02-financial-reconciliation/prompt.md). A multi-file Python benchmark with synthetic CSV data. The first measured run reached nine workspace files and passed independent checks. [Timings and findings](experiments/02-financial-reconciliation/results.md)
 - [03 · Aquarium](experiments/03-aquarium/README.md). Visual reference search, four repairs with Edge checks, and the saved checkpoint.
 - [Harness pilot](docs/harness-pilot.md). Optional gateway with durable phases, versioned candidates, and review-driven visual research.
 - [Planned effort and reviewer comparison](docs/effort-reviewer-evaluation.md). Aquarium protocol for testing author effort and automatic intermediate reviews.
@@ -58,7 +59,7 @@ The reference hardware was two NVIDIA RTX 3060 cards with 12 GiB each. See [hard
 
 ![Desktop frame of the peer-review result](experiments/01-canvas-car/screenshots/peer-review-desktop.png)
 
-Open the HTML files locally. They contain their own Canvas code and request no external assets. The baseline gateway uses a final integrating model. The optional pilot publishes the deterministic single-file path and its Aquarium checkpoint. Joint multi-file execution remains an experimental route.
+Open the HTML files locally. They contain their own Canvas code and request no external assets. The optional pilot code and the saved Aquarium checkpoint are available alongside the one-chat workflow.
 
 ```bash
 python3 -B -m unittest discover -s tests -v

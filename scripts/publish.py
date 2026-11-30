@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BRANCH = "release/local-dual-llm-v0.1"
 REF = f"refs/heads/{BRANCH}"
 ORIGIN = "https://github.com/OlegVAkulov/local-dual-llm-harness.git"
-TEXT_TYPES = {".csv", ".html", ".js", ".json", ".md", ".patch", ".py", ".txt", ".yaml", ".yml"}
+TEXT_TYPES = {".cjs", ".csv", ".html", ".js", ".json", ".md", ".mjs", ".patch", ".py", ".txt", ".yaml", ".yml"}
 ROOT_FILES = {".gitattributes", ".gitignore", "CHANGELOG.md", "LICENSE",
               "README.md", "README.ru.md", "SECURITY.md"}
 PUBLIC_DIRS = {"configs", "docs", "experiments", "orchestrator", "scripts", "tests"}
