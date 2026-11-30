@@ -16,6 +16,7 @@ TEXT_TYPES = {".cjs", ".csv", ".html", ".js", ".json", ".md", ".mjs", ".patch", 
 ROOT_FILES = {".gitattributes", ".gitignore", "CHANGELOG.md", "LICENSE",
               "README.md", "README.ru.md", "SECURITY.md"}
 PUBLIC_DIRS = {"configs", "docs", "experiments", "orchestrator", "scripts", "tests"}
+EDGE_CHECK_FILES = {"scripts/html-edge-tool.mjs", "scripts/canvas-edge-check.cjs", "tests/test_html_edge_tool.mjs"}
 PRIVATE_PATTERNS = [
     ("private host address", r"\b(?:192\.168|10\.(?:\d{1,3})|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b"),
     ("local user path", r"(?i)(?:[a-z]:[\\/](?:Users[\\/]|Inkling Chat\b)|/home/[a-z][\w.-]*/)"),
@@ -57,7 +58,7 @@ def check_public(path, content):
             raise SystemExit(f"Review {label} in {path}")
 
 
-def verify_snapshot():
+def verify_snapshot(paths):
     with tempfile.TemporaryDirectory() as temp:
         git("checkout-index", "--all", "--prefix=" + Path(temp).as_posix() + "/")
         manifests = sorted(Path(temp).glob("experiments/*/artifact-sha256.txt"))
@@ -71,6 +72,8 @@ def verify_snapshot():
             ("scripts/run_backend.py", "bonsai-27b", "--print"),
         ):
             subprocess.run([sys.executable, "-B", *arguments], cwd=temp, check=True)
+        if EDGE_CHECK_FILES.intersection(paths):
+            subprocess.run(["node", "--test", "tests/test_html_edge_tool.mjs"], cwd=temp, check=True)
 
 
 def main():
@@ -111,7 +114,7 @@ def main():
         check_public(path, git("show", spec))
 
     snapshot = git("write-tree")
-    verify_snapshot()
+    verify_snapshot(paths)
     if snapshot != git("write-tree") or head.encode() != git("rev-parse", "HEAD").strip():
         raise SystemExit("The staged snapshot or branch changed during validation.")
     if args.check:

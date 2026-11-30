@@ -6,6 +6,8 @@ The author works in the folder open in the client and saves each usable delivera
 
 Open `/reviews` on the gateway's loopback address to see the completed review notes. The page reads recent findings from memory. It makes no model calls and adds no content to chat history.
 
+Bonsai's notes are appended to the end of Inkling's request. With the same tools and history, changing the notes preserves the rendered prompt prefix. Measure actual cache reuse in a fresh session because the client can also change earlier context or tool declarations.
+
 After two failed calls to the same tool without a successful write or check, Bonsai is asked to review both failures. The author can also explicitly request a review of a blocker. Register the optional stdio MCP server as `pair_help` with Python's `mcp` package installed.
 
 ~~~bash
@@ -39,6 +41,8 @@ This plugin was verified with the installed Harness CLI on an unprepared folder.
 Install Playwright for Node and Microsoft Edge. Keep `scripts/html-edge-tool.mjs` and `scripts/canvas-edge-check.cjs` in the same directory. Add the native plugin as an insert in the desktop profile, using the local module's file URI as shown above. The tool accepts relative and absolute HTML paths inside the working directory reported by Harness at the time of the call.
 
 Page mode checks rendering at one viewport by default. Set `viewports` when the task needs specific screen sizes and `check_resize` when it needs resize testing. Canvas animation mode also captures a timeline and checks motion. The report and frames are saved in a new run directory under `harness-drafts/` in the active project. The report includes the SHA-256 of the checked file and paths to the frames. The installed Harness was tested with identically named files in different working directories and attempts to read outside the active directory.
+
+Keep project-specific verifiers out of the shared client registry. Register them only in the separate benchmark profile that requires them. Start a fresh client session after changing the tools so the test starts with one registry. Changes to the HTML checker or its regression test run a real Edge check before publication. Run it locally with `node --test tests/test_html_edge_tool.mjs`.
 
 ## Financial benchmark verifier
 

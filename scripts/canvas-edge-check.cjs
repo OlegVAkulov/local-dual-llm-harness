@@ -1,17 +1,13 @@
-const fs = require('node:fs/promises');
 const path = require('node:path');
 const vm = require('node:vm');
 
 const [playwrightPath, reportDirectory, mode = '', probeJson = '[]', viewportJson] = process.argv.slice(2);
-const longCheck = mode === 'long';
 const renderOnly = mode.startsWith('render:');
 const checkpoints = /^(staged|render):/.test(mode) ? mode.split(':')[1].split(',').map(Number) : [];
 const structureProbes = JSON.parse(probeJson);
 const { chromium } = require(playwrightPath);
-const documentUrl = 'https://inkling-canvas.invalid/document.html';
-const desktop = { width: 1440, height: 900 };
-const mobile = { width: 390, height: 844 };
-const viewportOptions = viewportJson ? JSON.parse(viewportJson) : null;
+const documentUrl = 'https://workspace-preview.invalid/document.html';
+const viewportOptions = viewportJson ? JSON.parse(viewportJson) : { viewports: [{ width: 1440, height: 900 }] };
 const policy = [
     "default-src 'none'",
     "script-src 'unsafe-inline'",
@@ -48,11 +44,6 @@ async function openPage(browser, html, viewport, issues) {
         viewport, offline: true, serviceWorkers: 'block', acceptDownloads: false,
     });
     const page = await context.newPage();
-    if (longCheck) {
-        const start = Date.now();
-        await page.clock.install({ time: start });
-        await page.clock.pauseAt(start + 1000);
-    }
     let supplied = false;
     await context.route('**/*', async route => {
         if (!supplied && route.request().url() === documentUrl && route.request().isNavigationRequest()) {
@@ -78,7 +69,7 @@ async function openPage(browser, html, viewport, issues) {
         }
     });
     page.on('pageerror', error => {
-        const location = error.stack?.match(/inkling-canvas\.invalid\/document\.html:(\d+:\d+)/)?.[1];
+        const location = error.stack?.match(/workspace-preview\.invalid\/document\.html:(\d+:\d+)/)?.[1];
         issues.add(`JavaScript: ${clean(error.message)}${location ? ` (строка:столбец ${location})` : ''}`);
     });
     page.on('dialog', dialog => void dialog.dismiss().catch(() => {}));
@@ -87,8 +78,7 @@ async function openPage(browser, html, viewport, issues) {
 }
 
 async function sample(page, label, viewport, issues, start) {
-    const advance = () => longCheck ? page.clock.runFor(300) : page.waitForTimeout(300);
-    await advance();
+    await page.waitForTimeout(300);
     const firstPath = path.join(reportDirectory, `${label}-1.png`);
     const first = renderOnly ? null : await page.evaluate(() => document.querySelector('canvas')?.toDataURL());
     await page.screenshot({ path: firstPath, timeout: 5000 });
@@ -103,7 +93,7 @@ async function sample(page, label, viewport, issues, start) {
             screenshots: [firstPath],
         };
     }
-    await advance();
+    await page.waitForTimeout(300);
     const secondPath = path.join(reportDirectory, `${label}-2.png`);
     const second = await page.evaluate(() => document.querySelector('canvas')?.toDataURL());
     await page.screenshot({ path: secondPath, timeout: 5000 });
@@ -137,50 +127,6 @@ async function sample(page, label, viewport, issues, start) {
         failures: [...issues].slice(0, 6),
         screenshots: [firstPath, secondPath],
     };
-}
-
-async function sampleLong(page, label, viewport, issues, start) {
-    await page.clock.runFor(20);
-    const objectCounts = [{ at: 0, visible: await page.evaluate(() => window.canvasScene?.counts ?? null) }];
-    const initial = path.join(reportDirectory, `${label}-0s.png`);
-    await page.screenshot({ path: initial, timeout: 5000 });
-    const result = await sample(page, label, viewport, issues, start);
-    const timeline = { 0: initial };
-    for (const target of [1, 2, 4, 10, 30, 60]) {
-        const elapsed = await page.evaluate(() => window.canvasScene?.elapsed ?? 0);
-        await page.clock.fastForward(Math.max(20, Math.ceil((target - elapsed) * 1000)));
-        const state = await page.evaluate(() => ({ elapsed: window.canvasScene?.elapsed ?? 0,
-            visible: window.canvasScene?.counts ?? null }));
-        objectCounts.push({ at: target, ...state });
-        const capture = path.join(reportDirectory, `${label}-${target}s.png`);
-        await page.screenshot({ path: capture, timeout: 5000 });
-        timeline[target] = capture;
-    }
-    const lateScreenshot = path.join(reportDirectory, `${label}-late.png`);
-    await page.screenshot({ path: lateScreenshot, timeout: 5000 });
-    const layers = {};
-    if (await page.evaluate(() => typeof window.canvasScene?.drawLayer === 'function')) {
-        for (const layer of ['world', 'vehicle', 'combined']) {
-            await page.evaluate(value => window.canvasScene.drawLayer(value), layer);
-            layers[layer] = path.join(reportDirectory, `${label}-layer-${layer}.png`);
-            await page.screenshot({ path: layers[layer], timeout: 5000 });
-        }
-    }
-    const counts = objectCounts.filter(frame => frame.at >= 4).map(frame => frame.visible);
-    if (!counts.every(Boolean)) {
-        issues.add('Сцена не передала показатели видимости придорожных объектов.');
-    } else {
-        if (counts.some(frame => frame.grass < 1)) issues.add('В позднем кадре исчезла трава.');
-        for (const kind of ['tree', 'pole', 'bush']) {
-            if (counts.every(frame => frame[kind] < 1)) {
-                issues.add(`Во всех поздних кадрах отсутствует категория ${kind}.`);
-            }
-        }
-    }
-    if (objectCounts.slice(1).some(frame => Math.abs(frame.elapsed - frame.at) > 0.15)) {
-        issues.add('Сцена не продвинулась до одного из контрольных моментов.');
-    }
-    return { ...result, lateScreenshot, layers, objectCounts, timeline, failures: [...issues].slice(0, 10) };
 }
 
 async function sampleStaged(page, label, viewport, issues, start) {
@@ -250,22 +196,21 @@ async function main() {
     }
     const browser = await chromium.launch({ channel: 'msedge', headless: true, timeout: 10000 });
     try {
-        const viewports = viewportOptions?.viewports ?? [desktop, mobile];
-        const check = longCheck ? sampleLong : checkpoints.length ? sampleStaged : sample;
-        const pages = await Promise.all(viewports.map(async (viewport, index) => {
-            const label = viewportOptions ? `viewport-${viewport.width}x${viewport.height}` : ['desktop', 'mobile'][index];
+        const { viewports, checkResize } = viewportOptions;
+        const check = checkpoints.length ? sampleStaged : sample;
+        const pages = await Promise.all(viewports.map(async viewport => {
+            const label = `viewport-${viewport.width}x${viewport.height}`;
             const start = performance.now();
             const issues = new Set();
             const page = await openPage(browser, html, viewport, issues);
             return { page, result: await check(page, label, viewport, issues, start) };
         }));
         const checks = pages.map(({ result }) => result);
-        if (!viewportOptions || viewportOptions.checkResize) {
+        if (checkResize) {
             const start = performance.now();
             const { page } = pages[0];
-            const label = viewportOptions ? 'viewport-resize' : 'desktop-to-mobile';
             await page.setViewportSize(viewports[1]);
-            checks.push(await sample(page, label, viewports[1], new Set(), start));
+            checks.push(await sample(page, 'viewport-resize', viewports[1], new Set(), start));
         }
         const status = checks.every(check => check.failures.length === 0) ? 'pass' : 'fail';
         process.stdout.write(JSON.stringify({ status, checks }));

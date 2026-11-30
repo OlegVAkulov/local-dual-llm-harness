@@ -1,5 +1,7 @@
 # 03 · Aquarium
 
+[Completed one-chat run and cache baseline](one-chat-results.md).
+
 The experiment asked for a visually realistic animated aquarium in a single, offline Canvas 2D HTML file. The final saved revision passed Edge on desktop and mobile. The reviews did not establish the level of realism requested in the brief. The HTML is a technical checkpoint for the next comparison.
 
 - [Original prompt](prompt.md)
