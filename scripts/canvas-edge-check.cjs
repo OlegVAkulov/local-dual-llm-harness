@@ -3,14 +3,24 @@ const vm = require('node:vm');
 
 const [playwrightPath, reportDirectory, mode = '', probeJson = '[]', viewportJson] = process.argv.slice(2);
 const renderOnly = mode.startsWith('render:');
-const checkpoints = /^(staged|render):/.test(mode) ? mode.split(':')[1].split(',').map(Number) : [];
+const threejs = mode.startsWith('threejs:');
+const checkpoints = /^(staged|render|threejs):/.test(mode) ? mode.split(':')[1].split(',').map(Number) : [];
 const structureProbes = JSON.parse(probeJson);
 const { chromium } = require(playwrightPath);
 const documentUrl = 'https://workspace-preview.invalid/document.html';
 const viewportOptions = viewportJson ? JSON.parse(viewportJson) : { viewports: [{ width: 1440, height: 900 }] };
+const threePackage = 'https://unpkg.com/three@0.160.0/';
+const threeCore = threePackage + 'build/three.module.js';
+const threeModules = new Set([
+    threeCore,
+    threePackage + 'examples/jsm/controls/OrbitControls.js',
+    threePackage + 'examples/jsm/environments/RoomEnvironment.js',
+]);
+const fetchedModules = new Map();
+const scriptSources = threejs ? ` ${[...threeModules].join(' ')}` : '';
 const policy = [
     "default-src 'none'",
-    "script-src 'unsafe-inline'",
+    `script-src 'unsafe-inline'${scriptSources}`,
     "style-src 'unsafe-inline'",
     'img-src data: blob:',
     'media-src data: blob:',
@@ -39,14 +49,39 @@ function checkInlineSyntax(html) {
     return null;
 }
 
-async function openPage(browser, html, viewport, issues) {
+async function loadModule(url) {
+    // Keep the preview offline. Fetch only fixed module URLs, without page headers or redirects.
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return Buffer.from(await response.arrayBuffer());
+}
+
+function observeWebGL() {
+    const draws = new WeakMap();
+    for (const api of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+        if (!api) continue;
+        for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+            const draw = api.prototype[name];
+            if (!draw) continue;
+            api.prototype[name] = function (...args) {
+                draws.set(this.canvas, (draws.get(this.canvas) ?? 0) + 1);
+                return draw.apply(this, args);
+            };
+        }
+    }
+    window.harnessWebGLDraws = canvas => draws.get(canvas) ?? 0;
+}
+
+async function openPage(browser, html, viewport, issues, modules) {
     const context = await browser.newContext({
         viewport, offline: true, serviceWorkers: 'block', acceptDownloads: false,
     });
     const page = await context.newPage();
     let supplied = false;
     await context.route('**/*', async route => {
-        if (!supplied && route.request().url() === documentUrl && route.request().isNavigationRequest()) {
+        const request = route.request();
+        const url = request.url();
+        if (!supplied && url === documentUrl && request.isNavigationRequest()) {
             supplied = true;
             await route.fulfill({
                 contentType: 'text/html; charset=utf-8',
@@ -55,7 +90,22 @@ async function openPage(browser, html, viewport, issues) {
             });
             return;
         }
-        issues.add(`Запрос заблокирован: ${clean(route.request().url())}`);
+        if (threejs && request.method() === 'GET' && request.resourceType() === 'script' && threeModules.has(url)) {
+            if (!fetchedModules.has(url)) fetchedModules.set(url, loadModule(url));
+            let body;
+            try {
+                body = await fetchedModules.get(url);
+            } catch (error) {
+                issues.add(`Не загружен модуль Three.js ${url}: ${clean(error.message)}`);
+                await route.abort();
+                return;
+            }
+            modules.add(url);
+            await route.fulfill({ contentType: 'text/javascript; charset=utf-8', body,
+                headers: { 'access-control-allow-origin': '*' } });
+            return;
+        }
+        issues.add(`Запрос заблокирован: ${clean(url)}`);
         await route.abort();
     });
     await page.addInitScript(() => {
@@ -63,9 +113,12 @@ async function openPage(browser, html, viewport, issues) {
             console.warn('INKLING_CSP ' + event.effectiveDirective + ' ' + event.blockedURI);
         });
     });
+    if (threejs) await page.addInitScript(observeWebGL);
     page.on('console', message => {
         if (message.text().startsWith('INKLING_CSP ')) {
             issues.add(`Нарушение автономности: ${clean(message.text().slice(12))}`);
+        } else if (threejs && message.type() === 'error') {
+            issues.add(`Консоль: ${clean(message.text())}`);
         }
     });
     page.on('pageerror', error => {
@@ -73,7 +126,7 @@ async function openPage(browser, html, viewport, issues) {
         issues.add(`JavaScript: ${clean(error.message)}${location ? ` (строка:столбец ${location})` : ''}`);
     });
     page.on('dialog', dialog => void dialog.dismiss().catch(() => {}));
-    await page.goto(documentUrl, { waitUntil: 'domcontentloaded', timeout: 7000 });
+    await page.goto(documentUrl, { waitUntil: 'domcontentloaded', timeout: threejs ? 17000 : 7000 });
     return page;
 }
 
@@ -85,12 +138,25 @@ async function sample(page, label, viewport, issues, start) {
     if (renderOnly) {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         if (overflow > 1) issues.add(`Горизонтальное переполнение: ${overflow} px.`);
+        const motion = await page.evaluate(async () => {
+            const canvas = document.querySelector('canvas');
+            if (!canvas || !canvas.width || !canvas.height) return null;
+            try {
+                const before = canvas.toDataURL();
+                await new Promise(resolve => setTimeout(resolve, 300));
+                return canvas.toDataURL() === before ? 'fail' : 'pass';
+            } catch (error) {
+                if (error.name !== 'SecurityError') throw error;
+                return null;
+            }
+        });
         return {
             stage: label,
             viewport: [viewport.width, viewport.height],
             elapsedMs: Math.round(performance.now() - start),
             failures: [...issues].slice(0, 6),
             screenshots: [firstPath],
+            ...(motion && { assertions: { 'canvas-motion': motion } }),
         };
     }
     await page.waitForTimeout(300);
@@ -126,6 +192,34 @@ async function sample(page, label, viewport, issues, start) {
         elapsedMs: Math.round(performance.now() - start),
         failures: [...issues].slice(0, 6),
         screenshots: [firstPath, secondPath],
+        ...(first && second && { assertions: { 'canvas-motion': first === second ? 'fail' : 'pass' } }),
+    };
+}
+
+async function sampleWebGL(page, label, viewport, issues, start) {
+    const firstPath = path.join(reportDirectory, `${label}-1.png`);
+    const secondPath = path.join(reportDirectory, `${label}-2.png`);
+    const canvas = page.locator('canvas').first();
+    const drawCount = () => page.evaluate(() => window.harnessWebGLDraws(document.querySelector('canvas')));
+    const draws = await drawCount();
+    const first = await page.screenshot({ path: firstPath, timeout: 10000 });
+    await page.waitForTimeout(500);
+    const second = await page.screenshot({ path: secondPath, timeout: 10000 });
+    const webgl = await drawCount() > draws;
+    const motion = webgl && !first.equals(second);
+    const box = await canvas.count() ? await canvas.boundingBox({ timeout: 1500 }) : null;
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const fullScreen = box && Math.abs(box.x) <= 2 && Math.abs(box.y) <= 2
+        && Math.abs(box.width - viewport.width) <= 2 && Math.abs(box.height - viewport.height) <= 2;
+    if (!webgl) issues.add('WebGL не рисует новые кадры.');
+    if (webgl && !motion) issues.add('Два кадра WebGL совпали. Проверь, запускается ли анимация.');
+    if (!fullScreen || overflow > 1) {
+        issues.add(`Ожидался холст на весь экран. Размер и позиция холста: ${JSON.stringify(box)}. Горизонтальное переполнение: ${Math.max(0, overflow)} px.`);
+    }
+    return {
+        stage: label, viewport: [viewport.width, viewport.height], elapsedMs: Math.round(performance.now() - start),
+        failures: [...issues].slice(0, 6), screenshots: [firstPath, secondPath],
+        assertions: { 'webgl-draws': webgl ? 'pass' : 'fail', 'canvas-motion': motion ? 'pass' : 'fail' },
     };
 }
 
@@ -152,7 +246,7 @@ async function sampleStaged(page, label, viewport, issues, start) {
             }
         }
     }
-    const result = await sample(page, label, viewport, issues, start);
+    const result = await (threejs ? sampleWebGL : sample)(page, label, viewport, issues, start);
     return { ...result, timeline, capturedAtMs, measurements };
 }
 
@@ -194,23 +288,29 @@ async function main() {
         ], diagnostics: [syntax] }));
         return;
     }
-    const browser = await chromium.launch({ channel: 'msedge', headless: true, timeout: 10000 });
+    const browser = await chromium.launch({ channel: 'msedge', headless: true, timeout: 10000,
+        ...(threejs && { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }) });
     try {
         const { viewports, checkResize } = viewportOptions;
-        const check = checkpoints.length ? sampleStaged : sample;
+        const samplePage = threejs ? sampleWebGL : sample;
+        const check = checkpoints.length ? sampleStaged : samplePage;
         const pages = await Promise.all(viewports.map(async viewport => {
             const label = `viewport-${viewport.width}x${viewport.height}`;
             const start = performance.now();
             const issues = new Set();
-            const page = await openPage(browser, html, viewport, issues);
-            return { page, result: await check(page, label, viewport, issues, start) };
+            const modules = new Set();
+            const page = await openPage(browser, html, viewport, issues, modules);
+            if (threejs && !modules.has(threeCore)) issues.add('Модуль ядра Three.js не загружен.');
+            const result = await check(page, label, viewport, issues, start);
+            if (threejs) result.modules = [...modules].sort();
+            return { page, result };
         }));
         const checks = pages.map(({ result }) => result);
         if (checkResize) {
             const start = performance.now();
             const { page } = pages[0];
             await page.setViewportSize(viewports[1]);
-            checks.push(await sample(page, 'viewport-resize', viewports[1], new Set(), start));
+            checks.push(await samplePage(page, 'viewport-resize', viewports[1], new Set(), start));
         }
         const status = checks.every(check => check.failures.length === 0) ? 'pass' : 'fail';
         process.stdout.write(JSON.stringify({ status, checks }));

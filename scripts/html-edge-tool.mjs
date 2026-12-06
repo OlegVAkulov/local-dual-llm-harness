@@ -109,12 +109,13 @@ function runEdge(html, reportDirectory, mode, viewportOptions, signal) {
 export function apply(ctx) {
     ctx.tools.register({
         name: 'check_html',
-        description: 'Open an existing self-contained HTML file in local Edge. Check JavaScript and capture frames in harness-drafts in the current workspace. Add screen sizes or a resize test only when required by the task. Use canvas_animation for full-screen animated Canvas 2D. Inspect the returned frames for visual requirements.',
+        description: 'Check an existing HTML file and save Edge frames in the active workspace. Use page for offline rendering, canvas_animation for full-screen animated Canvas 2D, or threejs_animation when the task permits the supported Three.js CDN imports. Inspect the rendered frames for visual requirements. Add sizes or a resize test only when the task requires them.',
         parameters: {
             type: 'object', additionalProperties: false, required: ['file_path'],
             properties: {
                 file_path: { type: 'string', description: 'Relative or absolute HTML path inside the current workspace.' },
-                kind: { type: 'string', enum: ['page', 'canvas_animation'], description: 'Default: page.' },
+                kind: { type: 'string', enum: ['page', 'canvas_animation', 'threejs_animation'],
+                    description: 'Default: page. threejs_animation checks a full-screen animated WebGL canvas and permits only Three.js 0.160.0 core, OrbitControls and RoomEnvironment from unpkg.com.' },
                 timeline_seconds: { type: 'array', items: { type: 'integer' },
                     description: 'One to three increasing checkpoints from 0 to 30 seconds, starting at 0. Defaults to [0] for a page and [0, 4, 10] for Canvas animation.' },
                 viewports: { type: 'array', minItems: 1, maxItems: 4,
@@ -151,7 +152,7 @@ export function apply(ctx) {
                 const sha256 = createHash('sha256').update(bytes).digest('hex');
                 const html = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
                 const directory = await createReportDirectory(workspace);
-                const mode = kind === 'canvas_animation' ? 'staged' : 'render';
+                const mode = { page: 'render', canvas_animation: 'staged', threejs_animation: 'threejs' }[kind];
                 const result = await runEdge(html, directory, `${mode}:${timeline.join(',')}`,
                     { viewports, checkResize }, exec.signal);
                 const report = { ...result, file_path: relative, sha256, report_path: path.join(directory, 'report.json') };

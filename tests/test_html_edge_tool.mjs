@@ -71,3 +71,37 @@ test('HTML verification follows the active workspace and requested viewports', a
         ['viewport-resize', [640, 480]],
     ]);
 });
+
+test('Canvas 2D stays offline and Three.js permits only the declared modules', async t => {
+    const root = await mkdtemp(path.join(tmpdir(), 'harness-edge-test-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const animated = `<!doctype html><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style>
+        <canvas width="64" height="64"></canvas><script>
+        const ctx = document.querySelector('canvas').getContext('2d');
+        let frame = 0;
+        setInterval(() => { ctx.fillStyle = 'black'; ctx.fillRect(0,0,64,64);
+            ctx.fillStyle = 'white'; ctx.fillRect(frame++ % 48, 0, 15, 15); }, 40);
+        </script>`;
+    const project = await workspace(root, 'offline project', animated);
+    let checker;
+    apply({ tools: { register: tool => { checker = tool; } }, workingDirectory: { ensure: async () => project } });
+    const run = args => checker.execute({ file_path: relativeFile, ...args },
+        { agent: {}, signal: AbortSignal.timeout(60000) });
+    const offline = await run({ kind: 'canvas_animation', timeline_seconds: [0] });
+    await assertReport(project, offline, animated);
+    assert.equal(offline.checks[0].assertions['canvas-motion'], 'pass');
+    assert.equal(offline.checks[0].modules, undefined);
+
+    const core = 'https://unpkg.com/three@0.160.0/build/three.module.js';
+    await writeFile(path.join(project, relativeFile), `<script type="module" src="${core}"></script>`);
+    const blockedOffline = await run({});
+    assert.equal(blockedOffline.status, 'fail');
+    assert.match(blockedOffline.checks[0].failures.join('\n'), /three\.module\.js/);
+
+    const otherAddon = 'https://unpkg.com/three@0.160.0/examples/jsm/controls/FlyControls.js';
+    await writeFile(path.join(project, relativeFile), `<script type="module" src="${otherAddon}"></script>`);
+    const blockedThree = await run({ kind: 'threejs_animation' });
+    assert.equal(blockedThree.status, 'fail');
+    assert.deepEqual(blockedThree.checks[0].modules, []);
+    assert.match(blockedThree.checks[0].failures.join('\n'), /FlyControls\.js/);
+});

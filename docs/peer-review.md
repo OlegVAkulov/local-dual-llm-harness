@@ -42,6 +42,8 @@ Install Playwright for Node and Microsoft Edge. Keep `scripts/html-edge-tool.mjs
 
 Page mode checks rendering at one viewport by default. Set `viewports` when the task needs specific screen sizes and `check_resize` when it needs resize testing. Canvas animation mode also captures a timeline and checks motion. The report and frames are saved in a new run directory under `harness-drafts/` in the active project. The report includes the SHA-256 of the checked file and paths to the frames. The installed Harness was tested with identically named files in different working directories and attempts to read outside the active directory.
 
+For a full-screen Three.js animation whose brief permits CDN imports, set `kind` to `threejs_animation`. The preview stays offline. The checker supplies the Three.js 0.160.0 core, `OrbitControls.js` and `RoomEnvironment.js` from their exact unpkg URLs. It records the modules separately from WebGL draw and frame-motion assertions. Default `page` and `canvas_animation` both reject network dependencies.
+
 Keep project-specific verifiers out of the shared client registry. Register them only in the separate benchmark profile that requires them. Start a fresh client session after changing the tools so the test starts with one registry. Changes to the HTML checker or its regression test run a real Edge check before publication. Run it locally with `node --test tests/test_html_edge_tool.mjs`.
 
 ## Financial benchmark verifier
