@@ -117,7 +117,7 @@ async function openPage(browser, html, viewport, issues, modules) {
     page.on('console', message => {
         if (message.text().startsWith('INKLING_CSP ')) {
             issues.add(`Нарушение автономности: ${clean(message.text().slice(12))}`);
-        } else if (threejs && message.type() === 'error') {
+        } else if (message.type() === 'error' || /^WebGL:\s+INVALID_/.test(message.text())) {
             issues.add(`Консоль: ${clean(message.text())}`);
         }
     });
@@ -138,18 +138,15 @@ async function sample(page, label, viewport, issues, start) {
     if (renderOnly) {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         if (overflow > 1) issues.add(`Горизонтальное переполнение: ${overflow} px.`);
-        const motion = await page.evaluate(async () => {
-            const canvas = document.querySelector('canvas');
-            if (!canvas || !canvas.width || !canvas.height) return null;
-            try {
-                const before = canvas.toDataURL();
-                await new Promise(resolve => setTimeout(resolve, 300));
-                return canvas.toDataURL() === before ? 'fail' : 'pass';
-            } catch (error) {
-                if (error.name !== 'SecurityError') throw error;
-                return null;
-            }
-        });
+        const canvas = page.locator('canvas').first();
+        let motion = null;
+        if (await canvas.isVisible() && await canvas.evaluate(element => element.width > 0 && element.height > 0)) {
+            // The composited pixels are still available when a WebGL context discards its drawing buffer.
+            const before = await canvas.screenshot({ timeout: 5000 });
+            await page.waitForTimeout(300);
+            const after = await canvas.screenshot({ timeout: 5000 });
+            motion = before.equals(after) ? 'fail' : 'pass';
+        }
         return {
             stage: label,
             viewport: [viewport.width, viewport.height],

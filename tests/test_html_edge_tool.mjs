@@ -105,3 +105,31 @@ test('Canvas 2D stays offline and Three.js permits only the declared modules', a
     assert.deepEqual(blockedThree.checks[0].modules, []);
     assert.match(blockedThree.checks[0].failures.join('\n'), /FlyControls\.js/);
 });
+
+test('Offline page checks see composited WebGL frames and caught rendering failures', async t => {
+    const root = await mkdtemp(path.join(tmpdir(), 'harness-webgl-test-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const animated = `<!doctype html><canvas width="96" height="96"></canvas><script>
+        const gl = document.querySelector('canvas').getContext('webgl2');
+        function draw() {
+            gl.clearColor((performance.now() % 1600) / 1600, 0, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            requestAnimationFrame(draw);
+        }
+        requestAnimationFrame(draw);
+        </script>`;
+    const project = await workspace(root, 'offline webgl project', animated);
+    let checker;
+    apply({ tools: { register: tool => { checker = tool; } }, workingDirectory: { ensure: async () => project } });
+    const run = () => checker.execute({ file_path: relativeFile, kind: 'page' },
+        { agent: {}, signal: AbortSignal.timeout(60000) });
+    const rendered = await run();
+    await assertReport(project, rendered, animated);
+    assert.equal(rendered.checks[0].assertions['canvas-motion'], 'pass');
+
+    await writeFile(path.join(project, relativeFile),
+        '<!doctype html><script>console.error("The frame failed")</script>');
+    const failed = await run();
+    assert.equal(failed.status, 'fail');
+    assert.match(failed.checks[0].failures.join('\n'), /The frame failed/);
+});
