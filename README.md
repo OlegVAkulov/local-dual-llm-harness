@@ -18,6 +18,10 @@ The target design is **Iterative Dual-LLM Collaboration with Quality Gates**. It
 
 For an applied example of version-bound verification, see Work1C. It links development tasks to source revisions, checks in a designated 1C test database, and the extension delivered to the developer. [Work1C public documentation](https://github.com/OlegVAkulov/work1c-product)
 
+## Qwen4 on Basalt Peer
+
+A separate lab run used a single Qwen4-35B-A3B NVFP4 model across RTX 5060 Ti and RTX 3060 with patched Basalt 0.7.1. It tested a 500,000-token window and completed a live Harness turn after compaction. [Qwen4 launch and results](https://github.com/OlegVAkulov/basalt-mixed-gpu-inference/blob/main/docs/qwen4-peer-500k.md)
+
 ## Run locally
 
 Use Python 3.10+ and two already configured local inference servers. Each must expose `POST /v1/chat/completions`. The readiness probe expects llama.cpp-style `GET /props` from each backend. The resulting API binds to `127.0.0.1` and expects a compatible chat or agent client to maintain history and execute tools. Browser and filesystem tools belong to that client.
